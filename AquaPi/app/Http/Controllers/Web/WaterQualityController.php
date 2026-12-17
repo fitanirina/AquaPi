@@ -71,7 +71,44 @@ class WaterQualityController extends Controller
             ->whereHas('capteur.bassin', function ($query) use ($farmId) {
                 $query->where('exploitation_id', $farmId);
             })->orderByDesc('date_mesure')->paginate(15);
-        return view('operations.water-measurements', compact('items', 'sensors'));
+        $request->validate(['graph' => ['nullable', 'in:temperature,ph,oxygene_dissous,transparence_cm']]);
+        $metric = $request->input('graph', 'ph');
+        $chartRows = MesureEau::whereHas('capteur.bassin', function ($query) use ($farmId) {
+            $query->where('exploitation_id', $farmId);
+        })->whereNotNull($metric)->orderByDesc('date_mesure')->limit(30)->get(['id', 'date_mesure', $metric])->reverse()->values();
+        $values = $chartRows->pluck($metric)->map(function ($value) { return (float) $value; });
+        $minimum = $values->isEmpty() ? 0 : $values->min();
+        $maximum = $values->isEmpty() ? 1 : $values->max();
+        $range = max(0.0001, $maximum - $minimum);
+        $chartPoints = $values->values()->map(function ($value, $index) use ($values, $minimum, $range) {
+            return ['x' => count($values) < 2 ? 350 : round(35 + ($index * 630 / (count($values) - 1)), 1),
+                'y' => round(145 - (($value - $minimum) / $range * 115), 1), 'value' => $value];
+        });
+        $metricLabels = ['temperature' => 'Température (°C)', 'ph' => 'pH', 'oxygene_dissous' => 'Oxygène dissous (mg/L)', 'transparence_cm' => 'Transparence (cm)'];
+        return view('operations.water-measurements', compact('items', 'sensors', 'metric', 'chartPoints', 'metricLabels'));
+    }
+
+    public function exportMeasurementsCsv(Request $request)
+    {
+        $farmId = $request->user()->exploitation_id;
+        $measurements = MesureEau::with(['capteur.bassin'])->whereHas('capteur.bassin', function ($query) use ($farmId) {
+            $query->where('exploitation_id', $farmId);
+        })->orderByDesc('date_mesure')->limit(10000)->get();
+
+        return response()->streamDownload(function () use ($measurements) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['Date', 'Bassin', 'Capteur', 'Température °C', 'pH', 'Oxygène mg/L', 'Transparence cm'], ';');
+            foreach ($measurements as $measurement) {
+                $cells = [optional($measurement->date_mesure)->format('Y-m-d H:i:s'), optional(optional($measurement->capteur)->bassin)->nom,
+                    optional($measurement->capteur)->identifiant, $measurement->temperature, $measurement->ph, $measurement->oxygene_dissous, $measurement->transparence_cm];
+                fputcsv($output, array_map(function ($value) {
+                    $value = (string) ($value === null ? '' : $value);
+                    return preg_match('/^[=+@-]/', $value) ? "'".$value : $value;
+                }, $cells), ';');
+            }
+            fclose($output);
+        }, 'aquapi-mesures-eau.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function storeMeasurement(Request $request, WaterQualityService $service)

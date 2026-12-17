@@ -15,7 +15,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        $schedule->command('aquapi:sensors-offline --minutes=15')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('aquapi:sensors-offline')->everyFiveMinutes()->withoutOverlapping();
     }
 
     /**

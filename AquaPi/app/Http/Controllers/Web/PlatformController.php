@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Exploitation;
 use App\Models\User;
+use App\Models\PlatformSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PlatformController extends Controller
 {
@@ -23,6 +26,38 @@ class PlatformController extends Controller
         ];
         $recentFarms = Exploitation::withCount('users')->latest()->limit(6)->get();
         return view('platform.dashboard', compact('stats', 'recentFarms'));
+    }
+
+    public function settings()
+    {
+        $settings = [
+            'offline_sensor_minutes' => PlatformSetting::valueFor('offline_sensor_minutes', 15),
+            'dashboard_cache_seconds' => PlatformSetting::valueFor('dashboard_cache_seconds', 60),
+        ];
+        return view('platform.settings', compact('settings'));
+    }
+
+    public function saveSettings(Request $request)
+    {
+        $data = $request->validate([
+            'offline_sensor_minutes' => ['required', 'integer', 'between:1,10080'],
+            'dashboard_cache_seconds' => ['required', 'integer', 'between:0,3600'],
+        ]);
+        foreach ($data as $key => $value) {
+            PlatformSetting::updateOrCreate(['key' => $key], ['value' => (string) $value]);
+        }
+        return back()->with('status', 'Configuration plateforme enregistrée.');
+    }
+
+    public function system()
+    {
+        $hasJobs = Schema::hasTable('jobs');
+        $hasFailedJobs = Schema::hasTable('failed_jobs');
+        $queueCount = $hasJobs ? DB::table('jobs')->count() : null;
+        $failedCount = $hasFailedJobs ? DB::table('failed_jobs')->count() : null;
+        $recentJobs = $hasJobs ? DB::table('jobs')->select('id', 'queue', 'attempts', 'created_at')->orderByDesc('id')->limit(10)->get() : collect();
+        $recentFailures = $hasFailedJobs ? DB::table('failed_jobs')->select('id', 'queue', 'failed_at')->orderByDesc('id')->limit(10)->get() : collect();
+        return view('platform.system', compact('hasJobs', 'hasFailedJobs', 'queueCount', 'failedCount', 'recentJobs', 'recentFailures'));
     }
 
     public function users(Request $request)
@@ -74,19 +109,38 @@ class PlatformController extends Controller
         return view('platform.exploitations', compact('items', 'stats'));
     }
 
+    public function editExploitation(Exploitation $exploitation)
+    {
+        return view('platform.exploitation-edit', compact('exploitation'));
+    }
+
     public function storeExploitation(Request $request)
     {
-        $data = $request->validate([
+        $data = $this->validatedExploitation($request);
+        $data['devise'] = 'MGA';
+        $data['statut'] = 'active';
+        Exploitation::create($data);
+        return redirect()->route('platform.exploitations')->with('status', 'Exploitation créée et activée.');
+    }
+
+    public function updateExploitation(Request $request, Exploitation $exploitation)
+    {
+        $exploitation->update($this->validatedExploitation($request));
+        return redirect()->route('platform.exploitations')->with('status', 'Fiche de l’exploitation mise à jour.');
+    }
+
+    private function validatedExploitation(Request $request)
+    {
+        return $request->validate([
             'nom' => ['required', 'string', 'max:150'],
+            'type_exploitation' => ['required', 'string', 'max:80'],
+            'superficie_ha' => ['required_without:capacite_m3', 'nullable', 'numeric', 'gt:0', 'max:1000000'],
+            'capacite_m3' => ['required_without:superficie_ha', 'nullable', 'numeric', 'gt:0', 'max:100000000'],
             'responsable' => ['nullable', 'string', 'max:150'],
             'adresse' => ['nullable', 'string', 'max:255'],
             'telephone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
         ]);
-        $data['devise'] = 'MGA';
-        $data['statut'] = 'active';
-        Exploitation::create($data);
-        return redirect()->route('platform.exploitations')->with('status', 'Exploitation créée et activée.');
     }
 
     public function updateStatus(Request $request, Exploitation $exploitation)

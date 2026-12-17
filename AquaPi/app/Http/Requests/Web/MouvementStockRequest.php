@@ -25,6 +25,7 @@ class MouvementStockRequest extends FormRequest
             'type_mouvement' => ['required', Rule::in(['entree', 'sortie', 'ajustement'])],
             'quantite' => ['required', 'numeric', 'min:0', 'max:999999999.999'],
             'campagne_id' => ['nullable', 'integer', Rule::exists('campagnes', 'id')],
+            'fournisseur_id' => ['nullable', 'integer', Rule::exists('fournisseurs', 'id')],
             'motif' => ['nullable', 'string', 'max:255'],
             'reference' => ['nullable', 'string', 'max:100'],
         ];

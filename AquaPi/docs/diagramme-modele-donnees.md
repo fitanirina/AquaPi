@@ -1,12 +1,13 @@
 # Diagramme relationnel AquaPi
 
-Diagramme conceptuel des **15 tables métier** du projet. Les tables Laravel techniques (sessions, cache, notifications, tâches, migrations) ne sont pas incluses. Les clés techniques sont omises dans le dessin pour rester lisible; les migrations restent la référence pour les types, index et noms exacts.
+Diagramme conceptuel des **16 tables métier** du projet après ajout justifié des fournisseurs. Les tables Laravel techniques (sessions, cache, notifications, tâches, migrations) ne sont pas incluses. Les clés techniques sont omises dans le dessin pour rester lisible; les migrations restent la référence pour les types, index et noms exacts.
 
 ```mermaid
 erDiagram
     EXPLOITATIONS ||--o{ USERS : rattache
     EXPLOITATIONS ||--o{ BASSINS : possede
     EXPLOITATIONS ||--o{ INTRANTS : gere
+    EXPLOITATIONS ||--o{ FOURNISSEURS : reference
     EXPLOITATIONS ||--o{ ACTIVITES : trace
     EXPLOITATIONS ||--o{ SEUILS_QUALITE : configure
     EXPLOITATIONS ||--o{ ALERTES : recoit
@@ -25,6 +26,7 @@ erDiagram
     LOTS_POISSONS ||--o{ ACTIVITES : suivi
     LOTS_POISSONS ||--o{ RECOLTES : recolte
     INTRANTS ||--o{ MOUVEMENTS_STOCK : mouvemente
+    FOURNISSEURS o|--o{ MOUVEMENTS_STOCK : approvisionne
     USERS ||--o{ ACTIVITES : saisit
     USERS ||--o{ MOUVEMENTS_STOCK : saisit
     USERS ||--o{ RECOLTES : saisit
@@ -36,7 +38,10 @@ erDiagram
     EXPLOITATIONS {
         bigint id PK
         string nom
+        string type_exploitation
         string adresse
+        decimal superficie_ha
+        decimal capacite_m3
         string devise
         string statut
     }
@@ -85,11 +90,21 @@ erDiagram
         decimal quantite_stock
         decimal stock_minimum
     }
+    FOURNISSEURS {
+        bigint id PK
+        bigint exploitation_id FK
+        string nom
+        string contact
+        string telephone
+        string email
+        boolean actif
+    }
     MOUVEMENTS_STOCK {
         bigint id PK
         bigint intrant_id FK
         bigint utilisateur_id FK
         bigint campagne_id FK
+        bigint fournisseur_id FK
         string type_mouvement
         decimal quantite
     }

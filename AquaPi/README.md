@@ -78,7 +78,7 @@ Comptes locaux :
 - Technicien : `technicien@aquapi.test`
 - Mot de passe initial : `AquapiDemo2026!`
 
-L’administrateur général accède à l’espace **Plateforme** depuis `/plateforme/exploitations`. Il peut créer et désactiver des exploitations, puis créer leurs comptes responsables et techniciens. Un responsable connecté à son exploitation peut ouvrir **Utilisateurs** pour créer des comptes techniciens. Les comptes désactivés et les exploitations inactives n’ont pas accès aux écrans opérationnels.
+L’administrateur général accède à l’espace **Plateforme** depuis `/plateforme`. Il peut consulter la vue d’ensemble, gérer les exploitations et leurs profils, créer leurs comptes responsables et techniciens, filtrer l’annuaire global, régler le délai d’alerte/cache et vérifier les files de tâches. Un responsable connecté à son exploitation peut ouvrir **Utilisateurs** pour créer des comptes techniciens. Les comptes désactivés et les exploitations inactives n’ont pas accès aux écrans opérationnels.
 
 Ces identifiants sont réservés à la démonstration locale et ne doivent pas être utilisés en production. En production, provisionnez un administrateur général avec un mot de passe unique et sécurisé.
 
@@ -87,6 +87,16 @@ Pour supprimer toutes les tables puis les recréer, uniquement sur une base sans
 ```powershell
 php artisan migrate:fresh --seed
 ```
+
+## Gestion avancée et exports
+
+- L'administrateur général ouvre `/plateforme` pour la synthèse, `/plateforme/configuration` pour le délai des alertes hors ligne et le cache tableau de bord, et `/plateforme/systeme` pour consulter l'état des tables de files `jobs`/`failed_jobs`.
+- La fiche d'exploitation contient son type, sa superficie et/ou sa capacité; ces champs sont modifiables depuis la page Exploitations.
+- Le responsable peut tenir un répertoire de fournisseurs et les relier aux entrées de stock. Cette extension ajoute la table métier `fournisseurs` (16e table métier), justifiée par la traçabilité des achats. `platform_settings` et `failed_jobs` sont des tables techniques.
+- L'historique des mesures d'eau offre un graphe simple par paramètre et un export CSV. Les campagnes ont aussi un export CSV et une page imprimable; dans le navigateur, choisir « Enregistrer au format PDF » pour produire un PDF sans dépendance serveur additionnelle.
+- Un scénario k6 progressif est documenté dans [`docs/test-charge.md`](docs/test-charge.md). Ne l'exécuter que sur un environnement de test avec un capteur dédié; il crée des mesures.
+
+Après mise à jour, lancer `php artisan migrate` après sauvegarde de la base. Ne pas exécuter `migrate:fresh` sur des données à conserver.
 
 ## API des mesures de capteurs
 

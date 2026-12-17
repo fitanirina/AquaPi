@@ -78,6 +78,10 @@ class WaterQualityAdministrationTest extends TestCase
         ])->assertRedirect(route('operations.water.measurements'));
         $this->assertDatabaseHas('mesures_eau', ['capteur_id' => $sensor->id, 'oxygene_dissous' => 2.5]);
         $this->assertDatabaseHas('alertes', ['bassin_id' => $basin->id, 'parametre' => 'oxygene_dissous', 'statut' => 'active']);
+        $this->get(route('operations.water.measurements', ['graph' => 'oxygene_dissous']))
+            ->assertOk()->assertSee('TENDANCE RÉCENTE')->assertSee('2.5');
+        $this->get(route('operations.water.measurements.export'))
+            ->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
     }
 
     public function test_offline_sensor_command_creates_only_one_active_alert_per_sensor()

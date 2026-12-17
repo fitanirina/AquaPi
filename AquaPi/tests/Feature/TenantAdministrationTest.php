@@ -16,16 +16,24 @@ class TenantAdministrationTest extends TestCase
     {
         $admin = User::factory()->create(['exploitation_id' => null, 'role' => 'admin']);
         $this->actingAs($admin)->post(route('platform.exploitations.store'), [
-            'nom' => 'Ferme Analamanga', 'responsable' => 'Miora R.', 'telephone' => '+261 34 00 000 00',
+            'nom' => 'Ferme Analamanga', 'type_exploitation' => 'Pisciculture', 'superficie_ha' => 1.25,
+            'responsable' => 'Miora R.', 'telephone' => '+261 34 00 000 00',
         ])->assertRedirect(route('platform.exploitations'));
 
         $farm = Exploitation::where('nom', 'Ferme Analamanga')->firstOrFail();
         $this->assertSame('MGA', $farm->devise);
         $this->assertSame('active', $farm->statut);
+        $this->assertSame('Pisciculture', $farm->type_exploitation);
+        $this->assertSame('1.25', $farm->superficie_ha);
 
         $this->patch(route('platform.exploitations.status', $farm), ['statut' => 'inactive'])
             ->assertRedirect();
         $this->assertDatabaseHas('exploitations', ['id' => $farm->id, 'statut' => 'inactive']);
+        $this->put(route('platform.exploitations.update', $farm), [
+            'nom' => 'Ferme Analamanga rénovée', 'type_exploitation' => 'Pisciculture', 'capacite_m3' => 250,
+            'responsable' => 'Miora R.', 'adresse' => 'Antananarivo',
+        ])->assertRedirect(route('platform.exploitations'));
+        $this->assertDatabaseHas('exploitations', ['id' => $farm->id, 'nom' => 'Ferme Analamanga rénovée', 'capacite_m3' => 250]);
     }
 
     public function test_global_admin_can_create_tenant_accounts_without_assigning_themself_to_a_farm()

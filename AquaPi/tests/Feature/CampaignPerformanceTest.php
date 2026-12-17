@@ -98,6 +98,8 @@ class CampaignPerformanceTest extends TestCase
                 && $stats['campaign_performance'][0]['harvested_kg'] === 4.0
                 && $stats['critical_stock_items']->contains('nom', 'Stock faible KPI');
         });
+        $this->get(route('operations.campagnes.print'))->assertOk()->assertSee('Enregistrer en PDF');
+        $this->get(route('operations.campagnes.export'))->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
     }
 
     public function test_activity_list_can_be_filtered_by_campaign_and_keeps_tenant_scope()

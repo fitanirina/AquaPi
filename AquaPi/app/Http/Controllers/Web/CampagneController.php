@@ -42,6 +42,33 @@ class CampagneController extends Controller
         return view('operations.campaign-show', compact('campagne', 'metrics', 'activities', 'harvests', 'comparison'));
     }
 
+    public function exportCsv(CampaignPerformanceService $performanceService)
+    {
+        $rows = $performanceService->forExploitation(auth()->user()->exploitation_id);
+        return response()->streamDownload(function () use ($rows) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['Campagne', 'Bassin', 'Espèce', 'Statut', 'Effectif initial', 'Mortalités', 'Survie estimée (%)', 'Poissons récoltés', 'Récolte (kg)', 'Aliment (kg)', 'Recettes (MGA)', 'Dépenses (MGA)', 'Marge (MGA)', 'Objectif (kg)', 'Objectif atteint (%)'], ';');
+            foreach ($rows as $row) {
+                $campaign = $row['campaign'];
+                $cells = [$campaign->nom, optional($campaign->bassin)->nom, optional($campaign->espece)->nom, $campaign->statut,
+                    $row['initial_fish'], $row['mortality_count'], $row['survival_rate'], $row['harvested_fish'], $row['harvested_kg'],
+                    $row['feed_kg'], $row['income'], $row['expenses'], $row['margin'], $row['production_goal_kg'], $row['goal_rate']];
+                fputcsv($output, array_map(function ($value) {
+                    $value = (string) ($value === null ? '' : $value);
+                    return preg_match('/^[-=+@]/', $value) ? "'".$value : $value;
+                }, $cells), ';');
+            }
+            fclose($output);
+        }, 'aquapi-campagnes.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function printReport(CampaignPerformanceService $performanceService)
+    {
+        $rows = $performanceService->forExploitation(auth()->user()->exploitation_id);
+        return view('exports.campaigns-print', ['rows' => $rows, 'exploitation' => auth()->user()->exploitation]);
+    }
+
     public function edit(Campagne $campagne)
     {
         $this->authorize('update', $campagne);
