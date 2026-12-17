@@ -11,8 +11,11 @@ class DashboardController extends Controller
     public function __invoke(DashboardService $dashboardService)
     {
         $user = auth()->user();
+        if (! $user->exploitation_id && $user->role === 'admin') {
+            return redirect()->route('platform.exploitations');
+        }
         if (! $user->exploitation_id) {
-            abort(403, 'Le compte administrateur général doit sélectionner une exploitation.');
+            abort(403, 'Ce compte doit être rattaché à une exploitation.');
         }
 
         $exploitation = Exploitation::findOrFail($user->exploitation_id);

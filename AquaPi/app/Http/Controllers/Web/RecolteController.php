@@ -19,8 +19,9 @@ class RecolteController extends Controller
                     $basinQuery->where('exploitation_id', $exploitationId);
                 });
             })->orderBy('id', 'desc')->get();
+        $selectedLotId = $lots->contains('id', request('lot_poisson_id')) ? request('lot_poisson_id') : null;
 
-        return view('operations.recolte-form', compact('lots'));
+        return view('operations.recolte-form', compact('lots', 'selectedLotId'));
     }
 
     public function store(RecolteRequest $request, HarvestService $service)

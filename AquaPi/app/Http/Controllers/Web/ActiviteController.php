@@ -30,8 +30,13 @@ class ActiviteController extends Controller
                     $basinQuery->where('exploitation_id', $exploitationId);
                 });
             })->get();
+        $selectedCampaign = $campaigns->firstWhere('id', request('campagne_id'));
+        $selectedCampaignId = $selectedCampaign ? $selectedCampaign->id : null;
+        $selectedBasinId = $selectedCampaign ? $selectedCampaign->bassin_id : request('bassin_id');
+        $selectedLot = $selectedCampaignId ? $lots->firstWhere('campagne_id', $selectedCampaignId) : null;
+        $selectedLotId = $selectedLot ? $selectedLot->id : null;
 
-        return view('operations.activite-form', compact('bassins', 'campaigns', 'lots'));
+        return view('operations.activite-form', compact('bassins', 'campaigns', 'lots', 'selectedCampaignId', 'selectedBasinId', 'selectedLotId'));
     }
 
     public function store(ActiviteRequest $request, ProductionService $productionService)

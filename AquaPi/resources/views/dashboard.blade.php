@@ -37,6 +37,23 @@
     </section>
 </div>
 
+<div class="dashboard-grid">
+    <section class="panel data-panel">
+        <div class="panel-heading"><div><span class="eyebrow">PRODUCTION</span><h2>Résultats des campagnes</h2></div><a class="text-link" href="{{ route('operations.campagnes') }}">Toutes les campagnes <span>→</span></a></div>
+        @if ($stats['campaign_performance']->isEmpty())<div class="empty-state"><strong>Aucune campagne enregistrée</strong><p>Les résultats apparaîtront après les premières récoltes.</p></div>@else
+        <div class="table-wrap"><table><thead><tr><th>Campagne</th><th>Récolte</th><th>Objectif</th><th>Marge</th></tr></thead><tbody>
+        @foreach ($stats['campaign_performance'] as $campaign)<tr><td><a class="table-action" href="{{ route('operations.campagnes.show', $campaign['id']) }}">{{ $campaign['name'] }} <span>→</span></a><small>{{ $campaign['basin'] }} · {{ $campaign['species'] }}</small></td><td>{{ number_format($campaign['harvested_kg'], 1, ',', ' ') }} kg</td><td>{{ $campaign['goal_rate'] === null ? 'Non défini' : number_format($campaign['goal_rate'], 1, ',', ' ').' %' }}</td><td>{{ number_format($campaign['margin'], 0, ',', ' ') }} MGA</td></tr>@endforeach
+        </tbody></table></div><p class="disclaimer">Classement indicatif par production récoltée. Les campagnes sans récolte ne sont pas des échecs; elles peuvent être en cours.</p>@endif
+    </section>
+    <section class="panel data-panel">
+        <div class="panel-heading"><div><span class="eyebrow">GESTION DES STOCKS</span><h2>À réapprovisionner</h2></div><a class="text-link" href="{{ route('operations.stocks', ['critique' => 1]) }}">Voir les stocks <span>→</span></a></div>
+        @if ($stats['critical_stock_items']->isEmpty())<div class="empty-state"><strong>Aucun stock critique détecté</strong><p>Les intrants sont au-dessus de leur seuil minimum.</p></div>@else
+        <div class="table-wrap"><table><thead><tr><th>Intrant</th><th>Disponible</th><th>Minimum</th><th>État</th></tr></thead><tbody>
+        @foreach ($stats['critical_stock_items'] as $intrant)<tr><td>{{ $intrant->nom }}</td><td>{{ $intrant->quantite_stock }} {{ $intrant->unite }}</td><td>{{ $intrant->stock_minimum }} {{ $intrant->unite }}</td><td><span class="status-pill metric-warning">Critique</span></td></tr>@endforeach
+        </tbody></table></div>@endif
+    </section>
+</div>
+
 <section class="panel activity-panel">
     <div class="panel-heading"><div><span class="eyebrow">TRAÇABILITÉ</span><h2>Activités récentes</h2></div><a class="text-link" href="{{ route('operations.activites') }}">Tout l’historique <span>→</span></a></div>
     @if ($stats['recent_activities']->isEmpty())

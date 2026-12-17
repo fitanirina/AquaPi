@@ -14,6 +14,13 @@ use Illuminate\Support\Facades\Cache;
 
 class DashboardService
 {
+    private $campaignPerformanceService;
+
+    public function __construct(CampaignPerformanceService $campaignPerformanceService)
+    {
+        $this->campaignPerformanceService = $campaignPerformanceService;
+    }
+
     public function forExploitation(Exploitation $exploitation)
     {
         return Cache::remember('aquapi:dashboard:'.$exploitation->id, 60, function () use ($exploitation) {
@@ -45,6 +52,26 @@ class DashboardService
             $income = OperationFinanciere::where('exploitation_id', $exploitation->id)
                 ->where('type_operation', 'recette')->sum('montant');
 
+            $campaignPerformance = $this->campaignPerformanceService->forExploitation($exploitation->id)
+                ->sortByDesc('harvested_kg')->take(5)->values()->map(function ($row) {
+                    $campaign = $row['campaign'];
+                    return [
+                        'id' => $campaign->id,
+                        'name' => $campaign->nom,
+                        'basin' => optional($campaign->bassin)->nom,
+                        'species' => optional($campaign->espece)->nom,
+                        'status' => $campaign->statut,
+                        'harvested_kg' => $row['harvested_kg'],
+                        'goal_rate' => $row['goal_rate'],
+                        'margin' => $row['margin'],
+                        'has_lot' => $row['has_lot'],
+                    ];
+                });
+            $criticalStockItems = Intrant::where('exploitation_id', $exploitation->id)
+                ->whereColumn('quantite_stock', '<=', 'stock_minimum')
+                ->orderBy('quantite_stock')->limit(5)
+                ->get(['id', 'nom', 'quantite_stock', 'stock_minimum', 'unite']);
+
             $recommendations = [];
             if ($activeAlerts > 0) {
                 $recommendations[] = 'Des alertes de qualité de l’eau sont actives. Vérifiez les mesures et leur évolution avant toute intervention.';
@@ -75,6 +102,8 @@ class DashboardService
                 'recent_activities' => Activite::with(['bassin', 'utilisateur'])
                     ->where('exploitation_id', $exploitation->id)
                     ->latest('date_activite')->limit(6)->get(),
+                'campaign_performance' => $campaignPerformance,
+                'critical_stock_items' => $criticalStockItems,
                 'recommendations' => $recommendations,
             ];
         });

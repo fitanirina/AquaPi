@@ -16,8 +16,9 @@ class OperationFinanciereController extends Controller
         $campaigns = Campagne::with('bassin')->whereHas('bassin', function ($query) use ($exploitationId) {
             $query->where('exploitation_id', $exploitationId);
         })->orderByDesc('date_debut')->get();
+        $selectedCampaignId = $campaigns->contains('id', request('campagne_id')) ? request('campagne_id') : null;
 
-        return view('operations.finance-form', compact('campaigns'));
+        return view('operations.finance-form', compact('campaigns', 'selectedCampaignId'));
     }
 
     public function store(OperationFinanciereRequest $request)

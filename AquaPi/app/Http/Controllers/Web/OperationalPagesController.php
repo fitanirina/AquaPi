@@ -39,17 +39,27 @@ class OperationalPagesController extends Controller
 
         return $this->table($request, $query, 'Campagnes', 'Cycles de production par bassin', ['Campagne', 'Bassin', 'Espèce', 'Début', 'Fin prévue', 'Statut'], function ($item) {
             return [$item->nom, optional($item->bassin)->nom, optional($item->espece)->nom, optional($item->date_debut)->format('d/m/Y'), optional($item->date_fin_prevue)->format('d/m/Y') ?: '—', $item->statut];
-        }, 'created_at', 'operations.campagnes.edit');
+        }, 'created_at', 'operations.campagnes.edit', [], 'operations.campagnes.show');
     }
 
     public function activites(Request $request)
     {
-        $request->validate(['du' => ['nullable', 'date'], 'au' => ['nullable', 'date']]);
+        $request->validate([
+            'du' => ['nullable', 'date'], 'au' => ['nullable', 'date'],
+            'bassin_id' => ['nullable', 'integer'], 'campagne_id' => ['nullable', 'integer'],
+            'utilisateur_id' => ['nullable', 'integer'],
+        ]);
+        $farmId = $request->user()->exploitation_id;
         $query = Activite::with(['bassin', 'campagne', 'utilisateur'])
-            ->where('exploitation_id', $request->user()->exploitation_id);
+            ->where('exploitation_id', $farmId);
         $this->search($query, $request, ['type_activite', 'description']);
         if ($request->filled('type')) {
             $query->where('type_activite', $request->input('type'));
+        }
+        foreach (['bassin_id', 'campagne_id', 'utilisateur_id'] as $filter) {
+            if ($request->filled($filter)) {
+                $query->where($filter, $request->input($filter));
+            }
         }
         if ($request->filled('du')) {
             $query->whereDate('date_activite', '>=', $request->input('du'));
@@ -60,7 +70,13 @@ class OperationalPagesController extends Controller
 
         return $this->table($request, $query, 'Activités', 'Historique filtrable des opérations', ['Date', 'Type', 'Bassin', 'Campagne', 'Utilisateur', 'Détail'], function ($item) {
             return [optional($item->date_activite)->format('d/m/Y H:i'), $item->type_activite, optional($item->bassin)->nom, optional($item->campagne)->nom ?: '—', optional($item->utilisateur)->name ?: '—', $item->description ?: ($item->nombre_morts ? $item->nombre_morts.' morts' : '—')];
-        }, 'date_activite');
+        }, 'date_activite', null, [
+            'bassins' => Bassin::where('exploitation_id', $farmId)->orderBy('nom')->get(),
+            'campagnes' => Campagne::whereHas('bassin', function ($builder) use ($farmId) {
+                $builder->where('exploitation_id', $farmId);
+            })->orderBy('nom')->get(),
+            'users' => \App\Models\User::where('exploitation_id', $farmId)->orderBy('first_name')->orderBy('name')->get(),
+        ]);
     }
 
     public function stocks(Request $request)
@@ -74,7 +90,9 @@ class OperationalPagesController extends Controller
         return $this->table($request, $query, 'Stocks et intrants', 'Niveaux disponibles et seuils minimums', ['Intrant', 'Catégorie', 'Disponible', 'Seuil minimum', 'Prix unitaire', 'État'], function ($item) {
             $critical = (float) $item->quantite_stock <= (float) $item->stock_minimum;
             return [$item->nom, $item->categorie, $item->quantite_stock.' '.$item->unite, $item->stock_minimum.' '.$item->unite, $item->prix_unitaire ? number_format((float) $item->prix_unitaire, 0, ',', ' ').' MGA' : '—', $critical ? 'À réapprovisionner' : 'Disponible'];
-        });
+        }, 'nom', null, [], null, function ($item) {
+            return route('operations.stocks.mouvements.create', ['intrant_id' => $item->id]);
+        }, 'Mouvement');
     }
 
     public function alertes(Request $request)
@@ -85,9 +103,8 @@ class OperationalPagesController extends Controller
             $query->where('statut', $request->input('statut'));
         }
 
-        return $this->table($request, $query, 'Alertes', 'Anomalies à examiner et à traiter', ['Détectée', 'Gravité', 'Type', 'Bassin', 'Statut', 'Détail'], function ($item) {
-            return [optional($item->date_detection)->format('d/m/Y H:i'), $item->gravite, $item->type_alerte.' · '.$item->parametre, optional($item->bassin)->nom, $item->statut, $item->message ?: '—'];
-        }, 'date_detection');
+        $items = $query->orderBy('date_detection', 'desc')->paginate(12)->appends($request->query());
+        return view('operations.alerts', compact('items'));
     }
 
     public function recoltes(Request $request)
@@ -143,17 +160,20 @@ class OperationalPagesController extends Controller
         });
     }
 
-    private function table(Request $request, $query, $title, $subtitle, array $columns, callable $transform, $orderBy = 'created_at', $editRoute = null)
+    private function table(Request $request, $query, $title, $subtitle, array $columns, callable $transform, $orderBy = 'created_at', $editRoute = null, array $filterOptions = [], $viewRoute = null, $customAction = null, $customActionLabel = null)
     {
         $direction = $request->input('sort') === 'oldest' ? 'asc' : 'desc';
         $items = $query->orderBy($orderBy, $direction)->paginate(12)->appends($request->query());
-        $items->getCollection()->transform(function ($item) use ($transform, $editRoute) {
+        $items->getCollection()->transform(function ($item) use ($transform, $editRoute, $viewRoute, $customAction, $customActionLabel) {
             return [
                 'cells' => $transform($item),
                 'edit_url' => $editRoute ? route($editRoute, $item) : null,
+                'view_url' => $viewRoute ? route($viewRoute, $item) : null,
+                'custom_action_url' => $customAction ? $customAction($item) : null,
+                'custom_action_label' => $customActionLabel,
             ];
         });
 
-        return view('operations.index', compact('title', 'subtitle', 'columns', 'items', 'editRoute'));
+        return view('operations.index', compact('title', 'subtitle', 'columns', 'items', 'editRoute', 'filterOptions', 'viewRoute', 'customAction'));
     }
 }

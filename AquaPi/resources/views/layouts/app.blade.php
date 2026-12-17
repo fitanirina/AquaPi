@@ -12,6 +12,10 @@
 <div class="app-shell">
     <aside class="sidebar">
         <a class="brand" href="{{ route('dashboard') }}"><span class="brand-mark">A</span><span>Aqua<span class="brand-light">Pi</span><small>GESTION PISCICOLE</small></span></a>
+        @if (auth()->user()->role === 'admin' && !auth()->user()->exploitation_id)
+        <div class="nav-caption">ADMINISTRATION SAAS</div>
+        <nav class="main-nav"><a href="{{ route('platform.exploitations') }}" class="nav-link {{ request()->routeIs('platform.*') ? 'active' : '' }}"><span class="nav-icon">▦</span>Exploitations</a></nav>
+        @else
         <div class="nav-caption">ESPACE EXPLOITATION</div>
         <nav class="main-nav">
             <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"><span class="nav-icon">▦</span>Tableau de bord</a>
@@ -20,9 +24,14 @@
             <a href="{{ route('operations.activites') }}" class="nav-link {{ request()->routeIs('operations.activites') ? 'active' : '' }}"><span class="nav-icon">☷</span>Activités</a>
             <a href="{{ route('operations.stocks') }}" class="nav-link {{ request()->routeIs('operations.stocks') ? 'active' : '' }}"><span class="nav-icon">▤</span>Stocks & intrants</a>
             <a href="{{ route('operations.recoltes') }}" class="nav-link {{ request()->routeIs('operations.recoltes') ? 'active' : '' }}"><span class="nav-icon">◉</span>Récoltes</a>
-            <a href="{{ route('operations.alertes') }}" class="nav-link {{ request()->routeIs('operations.alertes') ? 'active' : '' }}"><span class="nav-icon">♧</span>Alertes</a>
+            <a href="{{ route('operations.alertes') }}" class="nav-link {{ request()->routeIs('operations.alertes*') ? 'active' : '' }}"><span class="nav-icon">♧</span>Alertes</a>
+            <a href="{{ route('operations.water.measurements') }}" class="nav-link {{ request()->routeIs('operations.water.measurements*') ? 'active' : '' }}"><span class="nav-icon">≈</span>Mesures d’eau</a>
+            <a href="{{ route('operations.water.thresholds') }}" class="nav-link {{ request()->routeIs('operations.water.thresholds*') ? 'active' : '' }}"><span class="nav-icon">≈</span>Seuils d’eau</a>
+            <a href="{{ route('operations.water.sensors') }}" class="nav-link {{ request()->routeIs('operations.water.sensors*') ? 'active' : '' }}"><span class="nav-icon">⌁</span>Capteurs</a>
             <a href="{{ route('operations.finances') }}" class="nav-link {{ request()->routeIs('operations.finances') ? 'active' : '' }}"><span class="nav-icon">◈</span>Finances</a>
+            @if (in_array(auth()->user()->role, ['admin', 'responsable'], true))<a href="{{ route('operations.users') }}" class="nav-link {{ request()->routeIs('operations.users*') ? 'active' : '' }}"><span class="nav-icon">♙</span>Utilisateurs</a>@endif
         </nav>
+        @endif
         <div class="sidebar-bottom">
             <div class="sidebar-help"><span class="help-dot"></span><div><strong>Suivi connecté</strong><small>Vos données sont isolées</small></div></div>
             <form method="POST" action="{{ route('logout') }}">@csrf<button class="logout-link" type="submit">↪ &nbsp;Se déconnecter</button></form>

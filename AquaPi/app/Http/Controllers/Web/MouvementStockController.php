@@ -23,6 +23,7 @@ class MouvementStockController extends Controller
             'intrants' => $intrants,
             'campaigns' => $campaigns,
             'selectedIntrantId' => request('intrant_id'),
+            'selectedCampaignId' => $campaigns->contains('id', request('campagne_id')) ? request('campagne_id') : null,
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\WaterAlertDetected;
 use App\Models\Alerte;
 use App\Models\Bassin;
 use App\Models\Campagne;
@@ -50,6 +51,13 @@ class WaterQualityService
             $lockedSensor->date_derniere_communication = now();
             $lockedSensor->statut = 'actif';
             $lockedSensor->save();
+
+            // Le retour du capteur résout automatiquement son alerte de silence.
+            Alerte::where('bassin_id', $lockedBasin->id)
+                ->where('type_alerte', 'capteur_hors_ligne')
+                ->where('parametre', (string) $lockedSensor->id)
+                ->whereIn('statut', ['active', 'en_cours'])
+                ->update(['statut' => 'resolue', 'date_resolution' => now(), 'updated_at' => now()]);
 
             $campaign = Campagne::where('bassin_id', $lockedSensor->bassin_id)
                 ->where('statut', 'en_cours')
@@ -126,7 +134,7 @@ class WaterQualityService
 
             if ($expected !== null && ! $activeAlert) {
                 $severity = $parameter === 'oxygene_dissous' && (float) $value < 3.00 ? 'critique' : 'avertissement';
-                Alerte::create([
+                $alert = Alerte::create([
                     'exploitation_id' => $basin->exploitation_id,
                     'mesure_eau_id' => $measurement->id,
                     'bassin_id' => $sensor->bassin_id,
@@ -139,6 +147,7 @@ class WaterQualityService
                     'statut' => 'active',
                     'date_detection' => $measurement->date_mesure,
                 ]);
+                event(new WaterAlertDetected($alert));
             } elseif ($expected === null && $activeAlert) {
                 $activeAlert->statut = 'resolue';
                 $activeAlert->date_resolution = now();

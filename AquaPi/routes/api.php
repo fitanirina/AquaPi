@@ -19,7 +19,7 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
 
-Route::middleware('auth:sanctum')->prefix('v1')->group(function () {
+Route::middleware(['auth:sanctum', 'active.exploitation'])->prefix('v1')->group(function () {
     Route::get('/capteurs/{capteur}/mesures', [WaterMeasurementController::class, 'index']);
     Route::post('/capteurs/{capteur}/mesures', [WaterMeasurementController::class, 'store']);
 });

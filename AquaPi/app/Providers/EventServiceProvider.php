@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Events\HarvestRecorded;
 use App\Events\StockCritical;
+use App\Events\WaterAlertDetected;
 use App\Listeners\LogHarvestRecorded;
 use App\Listeners\NotifyStockCritical;
+use App\Listeners\NotifyWaterAlert;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -24,6 +26,9 @@ class EventServiceProvider extends ServiceProvider
         ],
         StockCritical::class => [
             NotifyStockCritical::class,
+        ],
+        WaterAlertDetected::class => [
+            NotifyWaterAlert::class,
         ],
         Registered::class => [
             SendEmailVerificationNotification::class,

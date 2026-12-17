@@ -50,6 +50,21 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        if (app()->environment('local')) {
+            User::firstOrCreate(
+                ['email' => 'admin@aquapi.test'],
+                [
+                    'exploitation_id' => null,
+                    'name' => 'Administrateur',
+                    'first_name' => 'Plateforme',
+                    'password' => Hash::make('AquapiDemo2026!'),
+                    'role' => 'admin',
+                    'status' => 'active',
+                    'email_verified_at' => now(),
+                ]
+            );
+        }
+
         $technicien = User::firstOrCreate(
             ['email' => 'technicien@aquapi.test'],
             [
