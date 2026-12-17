@@ -40,7 +40,14 @@ class DashboardService
                 return ((int) $lot->quantite_actuelle * (float) $lot->poids_moyen_actuel_g) / 1000;
             });
             $initialCount = (int) $lots->sum('quantite_initiale');
-            $survivalRate = $initialCount > 0 ? round(($fishCount / $initialCount) * 100, 1) : 0;
+            $mortalityCount = (int) Activite::where('type_activite', 'mortalite')
+                ->whereHas('lotPoisson.campagne.bassin', function ($query) use ($exploitation) {
+                    $query->where('exploitation_id', $exploitation->id);
+                })->sum('nombre_morts');
+            // Les poissons récoltés ne doivent pas être assimilés à des pertes de survie.
+            $survivalRate = $initialCount > 0
+                ? round((max(0, $initialCount - $mortalityCount) / $initialCount) * 100, 1)
+                : null;
 
             $activeAlerts = Alerte::where('exploitation_id', $exploitation->id)
                 ->whereIn('statut', ['active', 'en_cours'])->count();
@@ -94,6 +101,7 @@ class DashboardService
                 'fish_count' => $fishCount,
                 'biomass_kg' => round($biomassKg, 2),
                 'survival_rate' => $survivalRate,
+                'mortality_count' => $mortalityCount,
                 'active_alerts' => $activeAlerts,
                 'critical_stocks' => $criticalStocks,
                 'expenses' => (float) $expenses,

@@ -93,6 +93,8 @@ class CampaignPerformanceTest extends TestCase
         \Illuminate\Support\Facades\Cache::forget('aquapi:dashboard:'.$farm->id);
         $this->get(route('dashboard'))->assertOk()->assertViewHas('stats', function ($stats) {
             return count($stats['campaign_performance']) === 1
+                && $stats['survival_rate'] === 90.0
+                && $stats['mortality_count'] === 10
                 && $stats['campaign_performance'][0]['harvested_kg'] === 4.0
                 && $stats['critical_stock_items']->contains('nom', 'Stock faible KPI');
         });
