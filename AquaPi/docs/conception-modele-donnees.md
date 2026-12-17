@@ -17,7 +17,7 @@ des autres exploitations.
 
 ## 2. Décisions métier retenues
 
-1.  Le noyau comprend 15 tables métier; l'extension demandée de traçabilité des approvisionnements ajoute `fournisseurs` comme 16e table métier. Elle normalise les coordonnées des fournisseurs et relie ceux-ci aux entrées de stock, par exploitation. `platform_settings` et `failed_jobs` sont des tables techniques, non comptées comme entités métier.
+1.  Le noyau comprend 15 tables métier; l'extension demandée de traçabilité des approvisionnements ajoute `fournisseurs` comme 16e table métier. Elle normalise les coordonnées des fournisseurs et relie ceux-ci aux entrées de stock, par exploitation. `platform_settings` est une table technique ajoutée; `failed_jobs` est déjà créée par la migration Laravel de 2019. Elles ne sont pas comptées comme entités métier.
 2.  Les suivis de croissance et de mortalité sont enregistrés comme des
     activités structurées dans `activites` ; aucune table `suivis_lot`
     supplémentaire n'est créée.
