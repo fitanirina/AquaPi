@@ -11,6 +11,7 @@ use App\Models\Capteur;
 use App\Models\Espece;
 use App\Models\SeuilQualite;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 
 class WaterQualityController extends Controller
 {
@@ -124,6 +125,27 @@ class WaterQualityController extends Controller
         $capteur->statut = $data['statut'];
         $capteur->save();
         return back()->with('status', 'État du capteur mis à jour.');
+    }
+
+    public function rotateSensorSecret(Capteur $capteur)
+    {
+        $this->authorize('update', $capteur->bassin);
+        $secret = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $capteur->api_secret_encrypted = Crypt::encryptString($secret);
+        $capteur->api_secret_created_at = now();
+        $capteur->api_secret_revoked_at = null;
+        $capteur->save();
+
+        return back()->with('sensor_api_secret', $secret)
+            ->with('status', 'Secret IoT renouvelé. Copiez-le maintenant; il ne sera plus affiché.');
+    }
+
+    public function revokeSensorSecret(Capteur $capteur)
+    {
+        $this->authorize('update', $capteur->bassin);
+        $capteur->api_secret_revoked_at = now();
+        $capteur->save();
+        return back()->with('status', 'Secret IoT révoqué; les mesures signées avec cet identifiant sont désormais refusées.');
     }
 
     public function thresholdFormData(Request $request)

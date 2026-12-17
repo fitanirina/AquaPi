@@ -51,6 +51,22 @@ php artisan queue:work
 
 Ouvrir `http://127.0.0.1:8000`.
 
+### Sécurité des comptes et des capteurs
+
+Les mots de passe sont hachés (bcrypt par défaut, 12 rounds). Sur WampServer, testez d’abord la disponibilité native d’Argon2id avant de choisir ce pilote :
+
+```powershell
+php -r "var_export(defined('PASSWORD_ARGON2ID') && password_hash('test', PASSWORD_ARGON2ID) !== false);"
+```
+
+Si le résultat est `true`, vous pouvez définir `HASH_DRIVER=argon2id`; sinon conservez `HASH_DRIVER=bcrypt`. Les sessions sont chiffrées avec la clé Laravel. En production, HTTPS est obligatoire et `SESSION_SECURE_COOKIE=true` doit être activé; gardez cette option à `false` en local HTTP. Une perte/rotation de `APP_KEY` sans procédure de re-chiffrement rend les secrets IoT existants illisibles : sauvegardez la clé hors du dépôt, contrôlez-en les accès et documentez sa rotation.
+
+Les capteurs IoT disposent d'un secret aléatoire individuel stocké chiffré. L'interface ne l'affiche qu'à sa création/rotation. La documentation de signature HMAC, d'anti-rejeu et d'appel est dans [`docs/api-capteurs.md`](docs/api-capteurs.md). L'ingestion HMAC exige HTTPS en production; le HMAC authentifie et protège l'intégrité, mais ne chiffre pas le trafic.
+
+La rotation d'`APP_KEY` est une opération de maintenance sensible, à faire uniquement après sauvegarde vérifiée et avec l'application hors ligne : `php artisan down`, puis `php artisan aquapi:rotate-sensor-encryption-key`. Remplacez immédiatement `APP_KEY` dans `.env` par la valeur générée affichée en local, exécutez `php artisan config:clear`, redémarrez les workers (`php artisan queue:restart`) puis `php artisan up`. Ne copiez jamais la nouvelle clé dans un ticket, un journal ou Git. Les sessions existantes seront invalidées.
+
+Les utilisateurs peuvent demander un lien de réinitialisation depuis la page de connexion. La configuration SMTP de `.env` doit être reliée à un vrai service pour que les courriels soient livrés; en développement, utilisez un serveur mail de test. Les jetons personnels Sanctum et secrets de capteurs ne doivent jamais être ajoutés au dépôt.
+
 ### Données de démonstration
 
 `php artisan db:seed` prépare un exemple d'exploitation à Madagascar avec une campagne de tilapia, un lot, des mouvements et activités, une récolte partielle, des mesures simulées, un seuil et une alerte de qualité de l'eau. La liste des campagnes ouvre leur fiche de performance (production récoltée, mortalités, survie estimée, alimentation, objectif et marge); le tableau de bord présente aussi les récoltes comparées et les stocks sous seuil. L'historique des activités peut être filtré par période, type, bassin, campagne et utilisateur.

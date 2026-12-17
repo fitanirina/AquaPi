@@ -10,6 +10,7 @@ use App\Http\Controllers\Web\MouvementStockController;
 use App\Http\Controllers\Web\OperationFinanciereController;
 use App\Http\Controllers\Web\OperationalPagesController;
 use App\Http\Controllers\Web\PlatformController;
+use App\Http\Controllers\Web\PasswordController;
 use App\Http\Controllers\Web\RecolteController;
 use App\Http\Controllers\Web\UserManagementController;
 use App\Http\Controllers\Web\WaterQualityController;
@@ -22,6 +23,10 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
+    Route::get('/mot-de-passe-oublie', [PasswordController::class, 'requestForm'])->name('password.request');
+    Route::post('/mot-de-passe-oublie', [PasswordController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/mot-de-passe-reinitialiser/{token}', [PasswordController::class, 'resetForm'])->name('password.reset');
+    Route::post('/mot-de-passe-reinitialiser', [PasswordController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -76,6 +81,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/qualite/capteurs', [WaterQualityController::class, 'sensors'])->name('water.sensors');
             Route::post('/qualite/capteurs', [WaterQualityController::class, 'storeSensor'])->name('water.sensors.store');
             Route::patch('/qualite/capteurs/{capteur}', [WaterQualityController::class, 'updateSensor'])->name('water.sensors.update');
+            Route::post('/qualite/capteurs/{capteur}/secret', [WaterQualityController::class, 'rotateSensorSecret'])->name('water.sensors.secret.rotate');
+            Route::patch('/qualite/capteurs/{capteur}/secret/revoquer', [WaterQualityController::class, 'revokeSensorSecret'])->name('water.sensors.secret.revoke');
             Route::get('/recoltes', [OperationalPagesController::class, 'recoltes'])->name('recoltes');
             Route::get('/finances', [OperationalPagesController::class, 'finances'])->name('finances');
             Route::get('/utilisateurs', [UserManagementController::class, 'tenantIndex'])->name('users');

@@ -65,6 +65,7 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'role' => \App\Http\Middleware\EnsureUserHasRole::class,
         'active.exploitation' => \App\Http\Middleware\EnsureActiveExploitation::class,
+        'sensor.hmac' => \App\Http\Middleware\AuthenticateSensorHmac::class,
         'platform.admin' => \App\Http\Middleware\EnsurePlatformAdministrator::class,
     ];
 }

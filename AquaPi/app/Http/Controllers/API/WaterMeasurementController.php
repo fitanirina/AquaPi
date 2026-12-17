@@ -43,6 +43,15 @@ class WaterMeasurementController extends Controller
             ->setStatusCode(201);
     }
 
+    public function storeFromSensor(StoreWaterMeasurementRequest $request, Capteur $capteur)
+    {
+        $authenticatedSensor = $request->attributes->get('authenticated_sensor');
+        abort_unless($authenticatedSensor && (int) $authenticatedSensor->id === (int) $capteur->id, 401);
+
+        $measurement = $this->waterQualityService->record($capteur, null, $request->validated());
+        return (new WaterMeasurementResource($measurement))->response()->setStatusCode(201);
+    }
+
     private function authorizeSensor(Request $request, Capteur $capteur)
     {
         if ((int) $request->user()->exploitation_id !== (int) $capteur->bassin->exploitation_id) {

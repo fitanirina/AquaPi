@@ -1,0 +1,8 @@
+@extends('layouts.app')
+@section('title', 'Réinitialiser le mot de passe')
+@section('guest-content')
+<div class="login-page"><section class="login-story"><a class="brand brand-on-dark" href="{{ route('login') }}"><span class="brand-mark">A</span><span>Aqua<span class="brand-light">Pi</span><small>GESTION PISCICOLE</small></span></a><div class="story-copy"><span class="eyebrow light-eyebrow">RÉCUPÉRATION DU COMPTE</span><h1>Choisir un<br>nouveau<br><em>mot de passe.</em></h1><p>Choisissez une phrase secrète unique d’au moins douze caractères.</p></div><div class="water-lines"><span></span><span></span><span></span></div></section>
+<section class="login-panel"><div class="login-form-wrap"><span class="eyebrow">NOUVEAU MOT DE PASSE</span><h2>Réinitialisation</h2>
+@if ($errors->any())<div class="form-errors"><strong>Réinitialisation impossible</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+<form method="POST" action="{{ route('password.update') }}" class="login-form">@csrf<input type="hidden" name="token" value="{{ $token }}"><label for="email">Adresse e-mail</label><input id="email" type="email" name="email" value="{{ old('email', $email) }}" autocomplete="email" required><label for="password">Nouveau mot de passe</label><input id="password" type="password" name="password" minlength="12" autocomplete="new-password" required><label for="password_confirmation">Confirmer le mot de passe</label><input id="password_confirmation" type="password" name="password_confirmation" minlength="12" autocomplete="new-password" required><button class="button button-primary button-full" type="submit">Changer le mot de passe</button></form></div></section></div>
+@endsection

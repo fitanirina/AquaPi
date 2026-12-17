@@ -45,7 +45,7 @@ class UserManagementController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in($roles)],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
         $data['exploitation_id'] = $exploitation->id;
         $data['status'] = 'active';

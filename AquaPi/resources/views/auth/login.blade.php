@@ -19,6 +19,7 @@
             <span class="eyebrow">BON RETOUR</span>
             <h2>Connexion</h2>
             <p class="muted">Accédez à votre espace d’exploitation.</p>
+            @if (session('status'))<div class="flash-success">{{ session('status') }}</div>@endif
             @if ($errors->any())
                 <div class="form-errors"><strong>Connexion impossible</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
             @endif
@@ -29,6 +30,7 @@
                 <label for="password">Mot de passe</label>
                 <input id="password" type="password" name="password" autocomplete="current-password" required placeholder="••••••••••">
                 <label class="remember-row"><input type="checkbox" name="remember" value="1"> <span>Se souvenir de moi</span></label>
+                <a class="text-link" href="{{ route('password.request') }}">Mot de passe oublié ?</a>
                 <button class="button button-primary button-full" type="submit">Se connecter <span>→</span></button>
             </form>
             <div class="login-note"><span>●</span> Accès sécurisé à votre exploitation</div>

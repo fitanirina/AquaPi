@@ -17,9 +17,12 @@ use Illuminate\Validation\ValidationException;
 class WaterQualityService
 {
     /** Sauvegarde une mesure puis applique les seuils de l'espèce élevée. */
-    public function record(Capteur $sensor, User $actor, array $values)
+    public function record(Capteur $sensor, ?User $actor, array $values)
     {
-        if ((int) $actor->exploitation_id !== (int) $sensor->bassin->exploitation_id) {
+        if (! $sensor->bassin) {
+            abort(404, 'Bassin du capteur introuvable.');
+        }
+        if ($actor && (int) $actor->exploitation_id !== (int) $sensor->bassin->exploitation_id) {
             abort(403, 'Ce capteur ne relève pas de votre exploitation.');
         }
 
