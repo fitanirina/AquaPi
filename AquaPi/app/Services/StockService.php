@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\StockCritical;
+use App\Models\Campagne;
+use App\Models\Intrant;
+use App\Models\MouvementStock;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class StockService
+{
+    /** Enregistre une entrée de stock et actualise le solde dans une transaction. */
+    public function receive(Intrant $intrant, User $actor, $quantity, $reason = null, $reference = null)
+    {
+        return $this->move($intrant, $actor, null, 'entree', $quantity, $reason, $reference);
+    }
+
+    /** Enregistre une consommation; un stock insuffisant est toujours refusé. */
+    public function consume(Intrant $intrant, User $actor, $quantity, Campagne $campaign = null, $reason = null, $reference = null)
+    {
+        return $this->move($intrant, $actor, $campaign, 'sortie', $quantity, $reason, $reference);
+    }
+
+    private function move(Intrant $intrant, User $actor, $campaign, $type, $quantity, $reason, $reference)
+    {
+        if (! is_numeric($quantity) || (float) $quantity <= 0) {
+            throw ValidationException::withMessages(['quantite' => 'La quantité doit être strictement positive.']);
+        }
+
+        if ((int) $actor->exploitation_id !== (int) $intrant->exploitation_id) {
+            abort(403, 'Cet intrant ne relève pas de votre exploitation.');
+        }
+
+        if ($campaign && (int) $campaign->bassin->exploitation_id !== (int) $intrant->exploitation_id) {
+            abort(403, 'La campagne et l’intrant doivent appartenir à la même exploitation.');
+        }
+
+        $critical = false;
+        $movement = DB::transaction(function () use ($intrant, $actor, $campaign, $type, $quantity, $reason, $reference, &$critical) {
+            $locked = Intrant::whereKey($intrant->id)->lockForUpdate()->firstOrFail();
+            $quantityMilli = (int) round(((float) $quantity) * 1000);
+            $stockMilli = (int) round(((float) $locked->quantite_stock) * 1000);
+
+            if ($quantityMilli <= 0) {
+                throw ValidationException::withMessages(['quantite' => 'La quantité doit être au moins égale à 0,001.']);
+            }
+
+            if ($type === 'sortie' && $quantityMilli > $stockMilli) {
+                throw ValidationException::withMessages(['quantite' => 'Le stock disponible est insuffisant.']);
+            }
+
+            $newStockMilli = $type === 'entree' ? $stockMilli + $quantityMilli : $stockMilli - $quantityMilli;
+            $locked->quantite_stock = number_format($newStockMilli / 1000, 3, '.', '');
+            $locked->save();
+
+            $movement = MouvementStock::create([
+                'intrant_id' => $locked->id,
+                'utilisateur_id' => $actor->id,
+                'campagne_id' => $campaign ? $campaign->id : null,
+                'type_mouvement' => $type,
+                'quantite' => number_format($quantityMilli / 1000, 3, '.', ''),
+                'date_mouvement' => now(),
+                'motif' => $reason,
+                'reference' => $reference,
+            ]);
+
+            if ($type === 'sortie' && $campaign && $locked->categorie === 'aliment' && strtolower($locked->unite) === 'kg') {
+                $campaign->loadMissing('bassin');
+                \App\Models\Activite::create([
+                    'exploitation_id' => $locked->exploitation_id,
+                    'bassin_id' => $campaign->bassin_id,
+                    'campagne_id' => $campaign->id,
+                    'utilisateur_id' => $actor->id,
+                    'type_activite' => 'alimentation',
+                    'date_activite' => now(),
+                    'quantite_aliment_kg' => number_format($quantityMilli / 1000, 3, '.', ''),
+                    'description' => $reason,
+                ]);
+            }
+
+            $minimumMilli = (int) round(((float) $locked->stock_minimum) * 1000);
+            $critical = $stockMilli > $minimumMilli && $newStockMilli <= $minimumMilli;
+
+            return $movement;
+        });
+
+        if ($critical) {
+            event(new StockCritical($intrant->fresh()));
+        }
+
+        return $movement;
+    }
+}

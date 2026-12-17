@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Events\HarvestRecorded;
+use App\Events\StockCritical;
+use App\Listeners\LogHarvestRecorded;
+use App\Listeners\NotifyStockCritical;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -15,6 +19,12 @@ class EventServiceProvider extends ServiceProvider
      * @var array<class-string, array<int, class-string>>
      */
     protected $listen = [
+        HarvestRecorded::class => [
+            LogHarvestRecorded::class,
+        ],
+        StockCritical::class => [
+            NotifyStockCritical::class,
+        ],
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
