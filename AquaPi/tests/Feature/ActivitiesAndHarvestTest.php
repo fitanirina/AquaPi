@@ -26,7 +26,7 @@ class ActivitiesAndHarvestTest extends TestCase
             'capacite_max' => $capacity,
             'statut' => 'occupe',
         ]);
-        $species = Espece::create(['nom' => 'Tilapia opérations', 'actif' => true]);
+        $species = Espece::create(['nom' => 'Tilapia opérations '.$user->id, 'actif' => true]);
         $campaign = Campagne::create([
             'bassin_id' => $basin->id,
             'espece_id' => $species->id,
