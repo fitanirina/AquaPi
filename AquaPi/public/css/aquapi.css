@@ -17,5 +17,14 @@
 .secret-notice p{margin:7px 0;color:#7d6b49}
 .secret-notice code{display:block;overflow-wrap:anywhere;padding:10px;background:#fff;border-radius:7px;border:1px solid #f1e6d0;color:#183a43}
 @media(max-width:720px){.admin-create-panel{padding:15px}.table-section-heading{padding:15px 15px 0}.inline-form{margin:5px 0 0}.form-grid>.form-actions{grid-column:auto}}
+/* Dashboard stock and production panels use the same inset heading rhythm as standard panels. */
+.dashboard-grid>.dashboard-table-panel{min-width:0;align-self:stretch}
+.dashboard-table-panel>.panel-heading{min-height:72px;margin:0;padding:17px 20px 14px;border-bottom:1px solid var(--line);align-items:center}
+.dashboard-table-panel>.empty-state{padding:34px 18px}
+.dashboard-table-panel .table-wrap{width:100%;min-width:0}
+.dashboard-table-panel td small{display:block;margin-top:4px;color:#91a2a5;font-size:9px}
+.dashboard-table-panel>.disclaimer{margin:0;padding:0 20px 15px}
+.dashboard-table-panel .status-pill{padding:6px 9px}
+@media(max-width:720px){.dashboard-table-panel>.panel-heading{min-height:64px;padding:14px}.dashboard-table-panel>.disclaimer{padding:0 14px 13px}.dashboard-table-panel td,.dashboard-table-panel th{padding-left:12px;padding-right:12px}}
 .form-panel{max-width:820px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.form-field{display:grid;gap:6px}.form-field.full{grid-column:1/-1}.form-field label{font-size:10px;color:#526f75;font-weight:700}.form-field input,.form-field select,.form-field textarea{width:100%;border:1px solid #e0e9e9;border-radius:8px;background:#fff;color:#294d54;padding:10px 11px;font:inherit;font-size:11px;outline:0}.form-field input,.form-field select{height:40px}.form-field textarea{min-height:100px;resize:vertical}.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#45aba0;box-shadow:0 0 0 3px #45aba018}.field-hint{font-size:9px;color:#8ca0a3}.form-actions{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #edf1f1;padding-top:16px;margin-top:20px}.button-cancel{background:#f1f5f5;color:#658085}.campaign-state-note{padding:12px;border-radius:9px;background:#f2f8f7;color:#55777a;font-size:10px;line-height:1.5;margin:15px 0}.inline-lot-link{display:inline-flex;margin-top:14px;font-size:10px;color:#087e82;font-weight:700}
 @media(max-width:720px){.form-grid{grid-template-columns:1fr}.form-field.full{grid-column:auto}.heading-actions{flex-direction:column}.compact-heading>.button,.heading-actions .button{font-size:9px;padding:0 9px}}
