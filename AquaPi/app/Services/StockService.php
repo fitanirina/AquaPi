@@ -7,6 +7,7 @@ use App\Models\Campagne;
 use App\Models\Intrant;
 use App\Models\MouvementStock;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -86,6 +87,8 @@ class StockService
 
             return $movement;
         });
+
+        Cache::forget('aquapi:dashboard:'.$intrant->exploitation_id);
 
         if ($critical) {
             event(new StockCritical($intrant->fresh()));

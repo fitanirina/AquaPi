@@ -34,6 +34,7 @@ DB_PORT=3306
 DB_DATABASE=aquapi
 DB_USERNAME=root
 DB_PASSWORD=
+QUEUE_CONNECTION=database
 ```
 
 Adapter les identifiants si WampServer utilise un autre compte MySQL. Puis lancer :
@@ -44,6 +45,8 @@ php artisan config:clear
 php artisan migrate
 php artisan db:seed
 php artisan serve
+# Dans un second terminal, pour traiter les notifications en arrière-plan :
+php artisan queue:work
 ```
 
 Ouvrir `http://127.0.0.1:8000`.
@@ -81,12 +84,19 @@ La documentation et l'exemple JSON sont dans [`docs/api-capteurs.md`](docs/api-c
 - `docs` : conception du modèle, cahier des charges et documentation API
 - `tests` : tests unitaires et fonctionnels (à étoffer pendant la réalisation)
 
+## Tests automatisés
+
+Les tests utilisent une base séparée `aquapi_test` configurée dans `phpunit.xml` et `RefreshDatabase` recrée son schéma. Créer cette base vide dans phpMyAdmin avant les tests; ne changez pas `DB_DATABASE` de `phpunit.xml` vers `aquapi`, car les tests détruisent/recréent leur propre schéma.
+
+```powershell
+php artisan test
+```
+
 ## Commandes utiles
 
 ```powershell
 php artisan migrate:status
 php artisan route:list
-php artisan test
 ```
 
 Le schéma relationnel approuvé est décrit dans [`docs/conception-modele-donnees.md`](docs/conception-modele-donnees.md). Le cahier des charges universitaire reçu est archivé dans [`docs/cahier-des-charges-l3.pdf`](docs/cahier-des-charges-l3.pdf).

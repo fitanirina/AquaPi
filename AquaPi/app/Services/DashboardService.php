@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Activite;
+use App\Models\Alerte;
+use App\Models\Bassin;
+use App\Models\Campagne;
+use App\Models\Exploitation;
+use App\Models\Intrant;
+use App\Models\LotPoisson;
+use App\Models\OperationFinanciere;
+use Illuminate\Support\Facades\Cache;
+
+class DashboardService
+{
+    public function forExploitation(Exploitation $exploitation)
+    {
+        return Cache::remember('aquapi:dashboard:'.$exploitation->id, 60, function () use ($exploitation) {
+            $campaigns = Campagne::whereHas('bassin', function ($query) use ($exploitation) {
+                $query->where('exploitation_id', $exploitation->id);
+            });
+            $activeCampaigns = (clone $campaigns)->where('statut', 'en_cours')->count();
+            $basinCount = Bassin::where('exploitation_id', $exploitation->id)->count();
+            $occupiedBasinCount = (clone $campaigns)->where('statut', 'en_cours')->distinct()->count('bassin_id');
+
+            $lots = LotPoisson::whereHas('campagne.bassin', function ($query) use ($exploitation) {
+                $query->where('exploitation_id', $exploitation->id);
+            })->get(['quantite_initiale', 'quantite_actuelle', 'poids_moyen_actuel_g']);
+
+            $fishCount = (int) $lots->sum('quantite_actuelle');
+            $biomassKg = $lots->sum(function ($lot) {
+                return ((int) $lot->quantite_actuelle * (float) $lot->poids_moyen_actuel_g) / 1000;
+            });
+            $initialCount = (int) $lots->sum('quantite_initiale');
+            $survivalRate = $initialCount > 0 ? round(($fishCount / $initialCount) * 100, 1) : 0;
+
+            $activeAlerts = Alerte::where('exploitation_id', $exploitation->id)
+                ->whereIn('statut', ['active', 'en_cours'])->count();
+            $criticalStocks = Intrant::where('exploitation_id', $exploitation->id)
+                ->whereColumn('quantite_stock', '<=', 'stock_minimum')->count();
+
+            $expenses = OperationFinanciere::where('exploitation_id', $exploitation->id)
+                ->where('type_operation', 'depense')->sum('montant');
+            $income = OperationFinanciere::where('exploitation_id', $exploitation->id)
+                ->where('type_operation', 'recette')->sum('montant');
+
+            $recommendations = [];
+            if ($activeAlerts > 0) {
+                $recommendations[] = 'Des alertes de qualité de l’eau sont actives. Vérifiez les mesures et leur évolution avant toute intervention.';
+            }
+            if ($criticalStocks > 0) {
+                $recommendations[] = 'Au moins un intrant est au niveau ou sous son seuil minimum; planifiez son réapprovisionnement.';
+            }
+            if ($survivalRate > 0 && $survivalRate < 85) {
+                $recommendations[] = 'Le taux de survie calculé est inférieur à 85 %. Contrôlez les mortalités et les relevés; cet indicateur dépend de la qualité des saisies.';
+            }
+            if (empty($recommendations)) {
+                $recommendations[] = 'Aucun risque prioritaire n’est identifié dans les données enregistrées. Cela ne garantit pas l’absence de problème sur le terrain.';
+            }
+
+            return [
+                'basin_count' => $basinCount,
+                'occupied_basin_count' => $occupiedBasinCount,
+                'available_basin_count' => max(0, $basinCount - $occupiedBasinCount),
+                'active_campaigns' => $activeCampaigns,
+                'fish_count' => $fishCount,
+                'biomass_kg' => round($biomassKg, 2),
+                'survival_rate' => $survivalRate,
+                'active_alerts' => $activeAlerts,
+                'critical_stocks' => $criticalStocks,
+                'expenses' => (float) $expenses,
+                'income' => (float) $income,
+                'margin' => (float) $income - (float) $expenses,
+                'recent_activities' => Activite::with(['bassin', 'utilisateur'])
+                    ->where('exploitation_id', $exploitation->id)
+                    ->latest('date_activite')->limit(6)->get(),
+                'recommendations' => $recommendations,
+            ];
+        });
+    }
+
+    public function forget($exploitationId)
+    {
+        Cache::forget('aquapi:dashboard:'.$exploitationId);
+    }
+}

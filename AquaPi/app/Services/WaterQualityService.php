@@ -9,6 +9,7 @@ use App\Models\Capteur;
 use App\Models\MesureEau;
 use App\Models\SeuilQualite;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +34,7 @@ class WaterQualityService
             throw ValidationException::withMessages(['mesure' => 'Au moins un paramètre de qualité de l’eau est requis.']);
         }
 
-        return DB::transaction(function () use ($sensor, $values) {
+        $measurement = DB::transaction(function () use ($sensor, $values) {
             $lockedSensor = Capteur::whereKey($sensor->id)->lockForUpdate()->firstOrFail();
             $lockedBasin = Bassin::whereKey($lockedSensor->bassin_id)->lockForUpdate()->firstOrFail();
             $measurement = MesureEau::create([
@@ -64,6 +65,10 @@ class WaterQualityService
 
             return $measurement->load('alertes');
         });
+
+        Cache::forget('aquapi:dashboard:'.$sensor->bassin->exploitation_id);
+
+        return $measurement;
     }
 
     private function thresholdValue($customThresholds, $field, $referenceValue)

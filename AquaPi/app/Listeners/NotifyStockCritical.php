@@ -5,9 +5,10 @@ namespace App\Listeners;
 use App\Events\StockCritical;
 use App\Models\User;
 use App\Notifications\StockCriticalNotification;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 
-class NotifyStockCritical
+class NotifyStockCritical implements ShouldQueue
 {
     public function handle(StockCritical $event)
     {

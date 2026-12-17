@@ -6,6 +6,7 @@ use App\Events\HarvestRecorded;
 use App\Models\LotPoisson;
 use App\Models\Recolte;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -61,6 +62,7 @@ class HarvestService
             return $harvest;
         });
 
+        Cache::forget('aquapi:dashboard:'.$campaign->bassin->exploitation_id);
         event(new HarvestRecorded($harvest));
 
         return $harvest;

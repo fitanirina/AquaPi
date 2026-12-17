@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Activite;
 use App\Models\LotPoisson;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,6 +34,7 @@ class ProductionService
 
             $lockedLot->quantite_actuelle -= $number;
             $lockedLot->save();
+            Cache::forget('aquapi:dashboard:'.$campaign->bassin->exploitation_id);
 
             return Activite::create([
                 'exploitation_id' => $campaign->bassin->exploitation_id,
@@ -71,6 +73,7 @@ class ProductionService
             }
             $lockedLot->poids_moyen_actuel_g = $averageWeightGrams;
             $lockedLot->save();
+            Cache::forget('aquapi:dashboard:'.$campaign->bassin->exploitation_id);
 
             return Activite::create([
                 'exploitation_id' => $campaign->bassin->exploitation_id,

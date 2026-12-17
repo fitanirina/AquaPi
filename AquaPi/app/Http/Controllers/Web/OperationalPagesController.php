@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Http\Controllers\Controller;
+use App\Models\Activite;
+use App\Models\Alerte;
+use App\Models\Bassin;
+use App\Models\Campagne;
+use App\Models\Intrant;
+use App\Models\OperationFinanciere;
+use Illuminate\Http\Request;
+
+class OperationalPagesController extends Controller
+{
+    public function bassins(Request $request)
+    {
+        $query = Bassin::where('exploitation_id', $request->user()->exploitation_id);
+        $this->search($query, $request, ['nom', 'type']);
+        if ($request->filled('statut')) {
+            $query->where('statut', $request->input('statut'));
+        }
+
+        return $this->table($request, $query, 'Bassins', 'Suivi des unités de production', ['Nom', 'Type', 'Volume', 'Capacité', 'Statut'], function ($item) {
+            return [$item->nom, $item->type, $item->volume_m3.' m³', $item->capacite_max ?: '—', $item->statut];
+        });
+    }
+
+    public function campagnes(Request $request)
+    {
+        $query = Campagne::with(['bassin', 'espece'])->whereHas('bassin', function ($builder) use ($request) {
+            $builder->where('exploitation_id', $request->user()->exploitation_id);
+        });
+        $this->search($query, $request, ['nom', 'statut']);
+        if ($request->filled('statut')) {
+            $query->where('statut', $request->input('statut'));
+        }
+
+        return $this->table($request, $query, 'Campagnes', 'Cycles de production par bassin', ['Campagne', 'Bassin', 'Espèce', 'Début', 'Fin prévue', 'Statut'], function ($item) {
+            return [$item->nom, optional($item->bassin)->nom, optional($item->espece)->nom, optional($item->date_debut)->format('d/m/Y'), optional($item->date_fin_prevue)->format('d/m/Y') ?: '—', $item->statut];
+        });
+    }
+
+    public function activites(Request $request)
+    {
+        $request->validate(['du' => ['nullable', 'date'], 'au' => ['nullable', 'date']]);
+        $query = Activite::with(['bassin', 'campagne', 'utilisateur'])
+            ->where('exploitation_id', $request->user()->exploitation_id);
+        $this->search($query, $request, ['type_activite', 'description']);
+        if ($request->filled('type')) {
+            $query->where('type_activite', $request->input('type'));
+        }
+        if ($request->filled('du')) {
+            $query->whereDate('date_activite', '>=', $request->input('du'));
+        }
+        if ($request->filled('au')) {
+            $query->whereDate('date_activite', '<=', $request->input('au'));
+        }
+
+        return $this->table($request, $query, 'Activités', 'Historique filtrable des opérations', ['Date', 'Type', 'Bassin', 'Campagne', 'Utilisateur', 'Détail'], function ($item) {
+            return [optional($item->date_activite)->format('d/m/Y H:i'), $item->type_activite, optional($item->bassin)->nom, optional($item->campagne)->nom ?: '—', optional($item->utilisateur)->name ?: '—', $item->description ?: ($item->nombre_morts ? $item->nombre_morts.' morts' : '—')];
+        }, 'date_activite');
+    }
+
+    public function stocks(Request $request)
+    {
+        $query = Intrant::where('exploitation_id', $request->user()->exploitation_id);
+        $this->search($query, $request, ['nom', 'categorie']);
+        if ($request->boolean('critique')) {
+            $query->whereColumn('quantite_stock', '<=', 'stock_minimum');
+        }
+
+        return $this->table($request, $query, 'Stocks et intrants', 'Niveaux disponibles et seuils minimums', ['Intrant', 'Catégorie', 'Disponible', 'Seuil minimum', 'Prix unitaire', 'État'], function ($item) {
+            $critical = (float) $item->quantite_stock <= (float) $item->stock_minimum;
+            return [$item->nom, $item->categorie, $item->quantite_stock.' '.$item->unite, $item->stock_minimum.' '.$item->unite, $item->prix_unitaire ? number_format((float) $item->prix_unitaire, 0, ',', ' ').' MGA' : '—', $critical ? 'À réapprovisionner' : 'Disponible'];
+        });
+    }
+
+    public function alertes(Request $request)
+    {
+        $query = Alerte::with('bassin')->where('exploitation_id', $request->user()->exploitation_id);
+        $this->search($query, $request, ['type_alerte', 'parametre', 'message']);
+        if ($request->filled('statut')) {
+            $query->where('statut', $request->input('statut'));
+        }
+
+        return $this->table($request, $query, 'Alertes', 'Anomalies à examiner et à traiter', ['Détectée', 'Gravité', 'Type', 'Bassin', 'Statut', 'Détail'], function ($item) {
+            return [optional($item->date_detection)->format('d/m/Y H:i'), $item->gravite, $item->type_alerte.' · '.$item->parametre, optional($item->bassin)->nom, $item->statut, $item->message ?: '—'];
+        }, 'date_detection');
+    }
+
+    public function finances(Request $request)
+    {
+        $request->validate(['du' => ['nullable', 'date'], 'au' => ['nullable', 'date']]);
+        $query = OperationFinanciere::with('campagne')->where('exploitation_id', $request->user()->exploitation_id);
+        $this->search($query, $request, ['libelle', 'categorie', 'reference']);
+        if ($request->filled('type')) {
+            $query->where('type_operation', $request->input('type'));
+        }
+        if ($request->filled('du')) {
+            $query->whereDate('date_operation', '>=', $request->input('du'));
+        }
+        if ($request->filled('au')) {
+            $query->whereDate('date_operation', '<=', $request->input('au'));
+        }
+
+        return $this->table($request, $query, 'Finances', 'Dépenses, recettes et marge simplifiée', ['Date', 'Type', 'Catégorie', 'Libellé', 'Campagne', 'Montant'], function ($item) {
+            return [optional($item->date_operation)->format('d/m/Y'), $item->type_operation, $item->categorie, $item->libelle, optional($item->campagne)->nom ?: '—', number_format((float) $item->montant, 0, ',', ' ').' MGA'];
+        }, 'date_operation');
+    }
+
+    private function search($query, Request $request, array $columns)
+    {
+        $term = trim((string) $request->input('q', ''));
+        if ($term === '') {
+            return;
+        }
+
+        $query->where(function ($builder) use ($columns, $term) {
+            foreach ($columns as $column) {
+                $builder->orWhere($column, 'like', '%'.$term.'%');
+            }
+        });
+    }
+
+    private function table(Request $request, $query, $title, $subtitle, array $columns, callable $transform, $orderBy = 'created_at')
+    {
+        $direction = $request->input('sort') === 'oldest' ? 'asc' : 'desc';
+        $items = $query->orderBy($orderBy, $direction)->paginate(12)->appends($request->query());
+        $items->getCollection()->transform(function ($item) use ($transform) {
+            return $transform($item);
+        });
+
+        return view('operations.index', compact('title', 'subtitle', 'columns', 'items'));
+    }
+}
