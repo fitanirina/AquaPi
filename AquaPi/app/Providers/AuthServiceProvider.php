@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\Bassin;
+use App\Models\Campagne;
+use App\Models\LotPoisson;
+use App\Policies\BassinPolicy;
+use App\Policies\CampagnePolicy;
+use App\Policies\LotPoissonPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 
@@ -13,9 +19,10 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // 'App\Models\Model' => 'App\Policies\ModelPolicy',
+        Bassin::class => BassinPolicy::class,
+        Campagne::class => CampagnePolicy::class,
+        LotPoisson::class => LotPoissonPolicy::class,
     ];
-
     /**
      * Register any authentication / authorization services.
      *

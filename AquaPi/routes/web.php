@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\BassinController;
+use App\Http\Controllers\Web\CampagneController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\LotPoissonController;
 use App\Http\Controllers\Web\OperationalPagesController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +33,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::prefix('gestion')->name('operations.')->group(function () {
+        Route::get('/bassins/create', [BassinController::class, 'create'])->name('bassins.create');
+        Route::post('/bassins', [BassinController::class, 'store'])->name('bassins.store');
+        Route::get('/bassins/{bassin}/edit', [BassinController::class, 'edit'])->name('bassins.edit');
+        Route::put('/bassins/{bassin}', [BassinController::class, 'update'])->name('bassins.update');
+        Route::delete('/bassins/{bassin}', [BassinController::class, 'destroy'])->name('bassins.destroy');
+
+        Route::get('/campagnes/create', [CampagneController::class, 'create'])->name('campagnes.create');
+        Route::post('/campagnes', [CampagneController::class, 'store'])->name('campagnes.store');
+        Route::get('/campagnes/{campagne}/edit', [CampagneController::class, 'edit'])->name('campagnes.edit');
+        Route::put('/campagnes/{campagne}', [CampagneController::class, 'update'])->name('campagnes.update');
+
+        Route::get('/lots/create', [LotPoissonController::class, 'create'])->name('lots.create');
+        Route::post('/lots', [LotPoissonController::class, 'store'])->name('lots.store');
+
         Route::get('/bassins', [OperationalPagesController::class, 'bassins'])->name('bassins');
         Route::get('/campagnes', [OperationalPagesController::class, 'campagnes'])->name('campagnes');
         Route::get('/activites', [OperationalPagesController::class, 'activites'])->name('activites');

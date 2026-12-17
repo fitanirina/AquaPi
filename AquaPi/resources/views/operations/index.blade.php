@@ -3,8 +3,11 @@
 @section('title', $title)
 
 @section('content')
+@php($canManage = in_array(auth()->user()->role, ['admin', 'responsable'], true))
 <div class="page-heading compact-heading">
     <div><span class="eyebrow">GESTION DE L’EXPLOITATION</span><h1>{{ $title }}</h1><p>{{ $subtitle }}</p></div>
+    @if (auth()->user()->can('create', \App\Models\Bassin::class) && request()->routeIs('operations.bassins')) <a class="button button-primary" href="{{ route('operations.bassins.create') }}">+ Nouveau bassin</a> @endif
+    @if (auth()->user()->can('create', \App\Models\Campagne::class) && request()->routeIs('operations.campagnes')) <div class="heading-actions"><a class="button button-primary" href="{{ route('operations.campagnes.create') }}">+ Nouvelle campagne</a><a class="button button-secondary" href="{{ route('operations.lots.create') }}">+ Créer un lot</a></div> @endif
 </div>
 <section class="panel data-panel">
     <form method="GET" class="filter-bar">
@@ -21,12 +24,12 @@
     <div class="table-meta"><span>{{ $items->total() }} résultat(s)</span><span>Page {{ $items->currentPage() }} sur {{ max(1, $items->lastPage()) }}</span></div>
     <div class="table-wrap">
         <table>
-            <thead><tr>@foreach ($columns as $column)<th>{{ $column }}</th>@endforeach</tr></thead>
+            <thead><tr>@foreach ($columns as $column)<th>{{ $column }}</th>@endforeach @if ($editRoute && $canManage)<th>Action</th>@endif</tr></thead>
             <tbody>
             @forelse ($items as $row)
-                <tr>@foreach ($row as $cell)<td>{{ $cell }}</td>@endforeach</tr>
+                <tr>@foreach ($row['cells'] as $cell)<td>{{ $cell }}</td>@endforeach @if ($editRoute && $canManage)<td><a class="table-action" href="{{ $row['edit_url'] }}">Modifier <span>→</span></a></td>@endif</tr>
             @empty
-                <tr><td colspan="{{ count($columns) }}"><div class="empty-state table-empty"><span>⌕</span><strong>Aucun résultat</strong><p>Essayez de modifier ou d’effacer vos filtres.</p></div></td></tr>
+                <tr><td colspan="{{ count($columns) + ($editRoute && $canManage ? 1 : 0) }}"><div class="empty-state table-empty"><span>⌕</span><strong>Aucun résultat</strong><p>Essayez de modifier ou d’effacer vos filtres.</p></div></td></tr>
             @endforelse
             </tbody>
         </table>

@@ -23,7 +23,7 @@ class OperationalPagesController extends Controller
 
         return $this->table($request, $query, 'Bassins', 'Suivi des unités de production', ['Nom', 'Type', 'Volume', 'Capacité', 'Statut'], function ($item) {
             return [$item->nom, $item->type, $item->volume_m3.' m³', $item->capacite_max ?: '—', $item->statut];
-        });
+        }, 'created_at', 'operations.bassins.edit');
     }
 
     public function campagnes(Request $request)
@@ -38,7 +38,7 @@ class OperationalPagesController extends Controller
 
         return $this->table($request, $query, 'Campagnes', 'Cycles de production par bassin', ['Campagne', 'Bassin', 'Espèce', 'Début', 'Fin prévue', 'Statut'], function ($item) {
             return [$item->nom, optional($item->bassin)->nom, optional($item->espece)->nom, optional($item->date_debut)->format('d/m/Y'), optional($item->date_fin_prevue)->format('d/m/Y') ?: '—', $item->statut];
-        });
+        }, 'created_at', 'operations.campagnes.edit');
     }
 
     public function activites(Request $request)
@@ -123,14 +123,17 @@ class OperationalPagesController extends Controller
         });
     }
 
-    private function table(Request $request, $query, $title, $subtitle, array $columns, callable $transform, $orderBy = 'created_at')
+    private function table(Request $request, $query, $title, $subtitle, array $columns, callable $transform, $orderBy = 'created_at', $editRoute = null)
     {
         $direction = $request->input('sort') === 'oldest' ? 'asc' : 'desc';
         $items = $query->orderBy($orderBy, $direction)->paginate(12)->appends($request->query());
-        $items->getCollection()->transform(function ($item) use ($transform) {
-            return $transform($item);
+        $items->getCollection()->transform(function ($item) use ($transform, $editRoute) {
+            return [
+                'cells' => $transform($item),
+                'edit_url' => $editRoute ? route($editRoute, $item) : null,
+            ];
         });
 
-        return view('operations.index', compact('title', 'subtitle', 'columns', 'items'));
+        return view('operations.index', compact('title', 'subtitle', 'columns', 'items', 'editRoute'));
     }
 }
