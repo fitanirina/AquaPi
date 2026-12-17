@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Exploitation;
 use App\Models\User;
+use App\Models\PlatformSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class PlatformAdministrationTest extends TestCase
@@ -36,6 +38,12 @@ class PlatformAdministrationTest extends TestCase
 
         $this->post(route('login.submit'), ['email' => $admin->email, 'password' => 'Secret-12345'])
             ->assertRedirect(route('platform.dashboard'));
+    }
+
+    public function test_missing_settings_migration_uses_safe_dashboard_defaults()
+    {
+        Schema::shouldReceive('hasTable')->once()->with('platform_settings')->andReturn(false);
+        $this->assertSame(60, PlatformSetting::valueFor('dashboard_cache_seconds', 60));
     }
 
     public function test_platform_admin_can_configure_dashboard_and_sensor_alert_thresholds()
