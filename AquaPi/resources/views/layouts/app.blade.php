@@ -11,10 +11,14 @@
 @auth
 <div class="app-shell">
     <aside class="sidebar">
-        <a class="brand" href="{{ route('dashboard') }}"><span class="brand-mark">A</span><span>Aqua<span class="brand-light">Pi</span><small>GESTION PISCICOLE</small></span></a>
+        <a class="brand" href="{{ auth()->user()->role === 'admin' && auth()->user()->exploitation_id === null ? route('platform.dashboard') : route('dashboard') }}"><span class="brand-mark">A</span><span>Aqua<span class="brand-light">Pi</span><small>GESTION PISCICOLE</small></span></a>
         @if (auth()->user()->role === 'admin' && !auth()->user()->exploitation_id)
         <div class="nav-caption">ADMINISTRATION SAAS</div>
-        <nav class="main-nav"><a href="{{ route('platform.exploitations') }}" class="nav-link {{ request()->routeIs('platform.*') ? 'active' : '' }}"><span class="nav-icon">▦</span>Exploitations</a></nav>
+        <nav class="main-nav">
+            <a href="{{ route('platform.dashboard') }}" class="nav-link {{ request()->routeIs('platform.dashboard') ? 'active' : '' }}"><span class="nav-icon">▦</span>Vue d’ensemble</a>
+            <a href="{{ route('platform.exploitations') }}" class="nav-link {{ request()->routeIs('platform.exploitations*') || request()->routeIs('platform.exploitation.*') ? 'active' : '' }}"><span class="nav-icon">◉</span>Exploitations</a>
+            <a href="{{ route('platform.users') }}" class="nav-link {{ request()->routeIs('platform.users') ? 'active' : '' }}"><span class="nav-icon">♙</span>Utilisateurs</a>
+        </nav>
         @else
         <div class="nav-caption">ESPACE EXPLOITATION</div>
         <nav class="main-nav">

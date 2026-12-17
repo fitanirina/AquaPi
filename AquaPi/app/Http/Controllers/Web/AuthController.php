@@ -30,7 +30,7 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->route($request->user()->role === 'admin' && $request->user()->exploitation_id === null ? 'platform.dashboard' : 'dashboard');
     }
 
     public function logout(Request $request)

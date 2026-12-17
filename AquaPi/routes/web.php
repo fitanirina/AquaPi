@@ -17,7 +17,11 @@ use App\Http\Controllers\Web\WaterQualityController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return auth()->check() ? redirect()->route('dashboard') : redirect()->route('login');
+    if (! auth()->check()) return redirect()->route('login');
+    $user = auth()->user();
+    return $user->role === 'admin' && $user->exploitation_id === null
+        ? redirect()->route('platform.dashboard')
+        : redirect()->route('dashboard');
 });
 
 Route::middleware('guest')->group(function () {
@@ -33,6 +37,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::prefix('plateforme')->name('platform.')->middleware('platform.admin')->group(function () {
+        Route::get('/', [PlatformController::class, 'dashboard'])->name('dashboard');
+        Route::get('/utilisateurs', [PlatformController::class, 'users'])->name('users');
         Route::get('/exploitations', [PlatformController::class, 'exploitations'])->name('exploitations');
         Route::post('/exploitations', [PlatformController::class, 'storeExploitation'])->name('exploitations.store');
         Route::patch('/exploitations/{exploitation}/statut', [PlatformController::class, 'updateStatus'])->name('exploitations.status');
