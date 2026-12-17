@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Alerte extends Model
+{
+    use HasFactory;
+
+    protected $table = 'alertes';
+    protected $fillable = ['exploitation_id', 'mesure_eau_id', 'bassin_id', 'type_alerte', 'parametre', 'valeur_detectee', 'seuil_reference', 'gravite', 'message', 'statut', 'date_detection', 'date_resolution'];
+    protected $casts = [
+        'valeur_detectee' => 'decimal:3', 'seuil_reference' => 'decimal:3',
+        'date_detection' => 'datetime', 'date_resolution' => 'datetime',
+    ];
+
+    public function exploitation() { return $this->belongsTo(Exploitation::class); }
+    public function mesureEau() { return $this->belongsTo(MesureEau::class); }
+    public function bassin() { return $this->belongsTo(Bassin::class); }
+}
