@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 class ProductionService
 {
     /** Enregistre une mortalité et décrémente le lot de façon atomique. */
-    public function recordMortality(LotPoisson $lot, User $actor, $number, $description = null)
+    public function recordMortality(LotPoisson $lot, User $actor, $number, $description = null, $activityDate = null)
     {
         if (! is_numeric($number) || (int) $number <= 0 || (string) (int) $number !== (string) $number) {
             throw ValidationException::withMessages(['nombre_morts' => 'Le nombre de poissons morts doit être un entier positif.']);
@@ -24,7 +24,7 @@ class ProductionService
             throw ValidationException::withMessages(['campagne' => 'La mortalité ne peut être enregistrée que sur une campagne en cours.']);
         }
 
-        return DB::transaction(function () use ($lot, $actor, $number, $description, $campaign) {
+        return DB::transaction(function () use ($lot, $actor, $number, $description, $activityDate, $campaign) {
             $lockedLot = LotPoisson::whereKey($lot->id)->lockForUpdate()->firstOrFail();
             $number = (int) $number;
 
@@ -43,7 +43,7 @@ class ProductionService
                 'lot_poisson_id' => $lockedLot->id,
                 'utilisateur_id' => $actor->id,
                 'type_activite' => 'mortalite',
-                'date_activite' => now(),
+                'date_activite' => $activityDate ?: now(),
                 'nombre_morts' => $number,
                 'description' => $description,
             ]);
@@ -51,7 +51,7 @@ class ProductionService
     }
 
     /** Enregistre une pesée d'échantillon et met à jour le poids moyen courant. */
-    public function recordWeighing(LotPoisson $lot, User $actor, $sampleCount, $averageWeightGrams, $averageLengthCm = null, $description = null)
+    public function recordWeighing(LotPoisson $lot, User $actor, $sampleCount, $averageWeightGrams, $averageLengthCm = null, $description = null, $activityDate = null)
     {
         if (! is_numeric($sampleCount) || (int) $sampleCount <= 0 || (string) (int) $sampleCount !== (string) $sampleCount) {
             throw ValidationException::withMessages(['nombre_poissons_mesures' => 'Le nombre de poissons mesurés doit être un entier positif.']);
@@ -66,7 +66,7 @@ class ProductionService
             throw ValidationException::withMessages(['campagne' => 'La pesée ne peut être enregistrée que sur une campagne en cours.']);
         }
 
-        return DB::transaction(function () use ($lot, $actor, $sampleCount, $averageWeightGrams, $averageLengthCm, $description, $campaign) {
+        return DB::transaction(function () use ($lot, $actor, $sampleCount, $averageWeightGrams, $averageLengthCm, $description, $activityDate, $campaign) {
             $lockedLot = LotPoisson::whereKey($lot->id)->lockForUpdate()->firstOrFail();
             if ((int) $sampleCount > (int) $lockedLot->quantite_actuelle) {
                 throw ValidationException::withMessages(['nombre_poissons_mesures' => 'L’échantillon ne peut pas dépasser l’effectif actuel du lot.']);
@@ -82,7 +82,7 @@ class ProductionService
                 'lot_poisson_id' => $lockedLot->id,
                 'utilisateur_id' => $actor->id,
                 'type_activite' => 'pesee',
-                'date_activite' => now(),
+                'date_activite' => $activityDate ?: now(),
                 'nombre_poissons_mesures' => (int) $sampleCount,
                 'poids_moyen_g' => $averageWeightGrams,
                 'taille_moyenne_cm' => $averageLengthCm,

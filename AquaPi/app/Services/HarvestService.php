@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\HarvestRecorded;
 use App\Models\LotPoisson;
+use App\Models\OperationFinanciere;
 use App\Models\Recolte;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 class HarvestService
 {
     /** Enregistre une récolte partielle ou totale sans dépasser l'effectif restant. */
-    public function record(LotPoisson $lot, User $actor, $fishCount, $totalWeightKg, $totalPrice = null, $observations = null)
+    public function record(LotPoisson $lot, User $actor, $fishCount, $totalWeightKg, $totalPrice = null, $observations = null, $harvestDate = null)
     {
         if (! is_numeric($fishCount) || (int) $fishCount <= 0 || (string) (int) $fishCount !== (string) $fishCount) {
             throw ValidationException::withMessages(['nombre_poissons' => 'Le nombre récolté doit être un entier positif.']);
@@ -33,7 +34,7 @@ class HarvestService
             throw ValidationException::withMessages(['campagne' => 'Une récolte ne peut être enregistrée que sur une campagne en cours.']);
         }
 
-        $harvest = DB::transaction(function () use ($lot, $actor, $fishCount, $totalWeightKg, $totalPrice, $observations) {
+        $harvest = DB::transaction(function () use ($lot, $actor, $fishCount, $totalWeightKg, $totalPrice, $observations, $campaign, $harvestDate) {
             $lockedLot = LotPoisson::whereKey($lot->id)->lockForUpdate()->firstOrFail();
             $fishCount = (int) $fishCount;
 
@@ -45,7 +46,7 @@ class HarvestService
             $harvest = Recolte::create([
                 'lot_poisson_id' => $lockedLot->id,
                 'utilisateur_id' => $actor->id,
-                'date_recolte' => now(),
+                'date_recolte' => $harvestDate ?: now(),
                 'nombre_poissons' => $fishCount,
                 'poids_total_kg' => number_format((float) $totalWeightKg, 3, '.', ''),
                 'poids_moyen_g' => number_format($averageWeightGrams, 2, '.', ''),
@@ -58,6 +59,21 @@ class HarvestService
                 $lockedLot->statut = 'recolte';
             }
             $lockedLot->save();
+
+            if ($totalPrice !== null && (float) $totalPrice > 0) {
+                OperationFinanciere::create([
+                    'exploitation_id' => $campaign->bassin->exploitation_id,
+                    'campagne_id' => $campaign->id,
+                    'utilisateur_id' => $actor->id,
+                    'type_operation' => 'recette',
+                    'categorie' => 'vente_poissons',
+                    'libelle' => 'Vente liée à la récolte #'.$harvest->id,
+                    'montant' => $totalPrice,
+                    'date_operation' => ($harvestDate ? \Illuminate\Support\Carbon::parse($harvestDate) : now())->toDateString(),
+                    'reference' => 'RECOLTE-'.$harvest->id,
+                    'observations' => 'Recette enregistrée automatiquement depuis la récolte.',
+                ]);
+            }
 
             return $harvest;
         });

@@ -19,6 +19,7 @@
             <a href="{{ route('operations.campagnes') }}" class="nav-link {{ request()->routeIs('operations.campagnes') ? 'active' : '' }}"><span class="nav-icon">◷</span>Campagnes</a>
             <a href="{{ route('operations.activites') }}" class="nav-link {{ request()->routeIs('operations.activites') ? 'active' : '' }}"><span class="nav-icon">☷</span>Activités</a>
             <a href="{{ route('operations.stocks') }}" class="nav-link {{ request()->routeIs('operations.stocks') ? 'active' : '' }}"><span class="nav-icon">▤</span>Stocks & intrants</a>
+            <a href="{{ route('operations.recoltes') }}" class="nav-link {{ request()->routeIs('operations.recoltes') ? 'active' : '' }}"><span class="nav-icon">◉</span>Récoltes</a>
             <a href="{{ route('operations.alertes') }}" class="nav-link {{ request()->routeIs('operations.alertes') ? 'active' : '' }}"><span class="nav-icon">♧</span>Alertes</a>
             <a href="{{ route('operations.finances') }}" class="nav-link {{ request()->routeIs('operations.finances') ? 'active' : '' }}"><span class="nav-icon">◈</span>Finances</a>
         </nav>

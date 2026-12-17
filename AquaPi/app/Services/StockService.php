@@ -25,15 +25,61 @@ class StockService
         return $this->move($intrant, $actor, $campaign, 'sortie', $quantity, $reason, $reference);
     }
 
+    /** Définit le stock compté; le mouvement garde le delta positif et son sens dans le motif. */
+    public function adjust(Intrant $intrant, User $actor, $targetQuantity, $reason = null, $reference = null)
+    {
+        if (! is_numeric($targetQuantity) || (float) $targetQuantity < 0) {
+            throw ValidationException::withMessages(['quantite' => 'Le stock réel doit être égal ou supérieur à zéro.']);
+        }
+        $this->assertTenant($intrant, $actor);
+
+        $critical = false;
+        $movement = DB::transaction(function () use ($intrant, $actor, $targetQuantity, $reason, $reference, &$critical) {
+            $locked = Intrant::whereKey($intrant->id)->lockForUpdate()->firstOrFail();
+            $targetMilli = (int) round(((float) $targetQuantity) * 1000);
+            $stockMilli = (int) round(((float) $locked->quantite_stock) * 1000);
+            $difference = abs($targetMilli - $stockMilli);
+
+            if ($difference === 0) {
+                throw ValidationException::withMessages(['quantite' => 'Le stock saisi est identique au stock actuel; aucun ajustement n’est nécessaire.']);
+            }
+
+            $locked->quantite_stock = number_format($targetMilli / 1000, 3, '.', '');
+            $locked->save();
+
+            $direction = $targetMilli > $stockMilli ? 'augmentation' : 'diminution';
+            $motif = 'Ajustement par inventaire ('.$direction.')';
+            if ($reason) {
+                $motif .= ' — '.$reason;
+            }
+
+            $movement = MouvementStock::create([
+                'intrant_id' => $locked->id,
+                'utilisateur_id' => $actor->id,
+                'type_mouvement' => 'ajustement',
+                'quantite' => number_format($difference / 1000, 3, '.', ''),
+                'date_mouvement' => now(),
+                'motif' => $motif,
+                'reference' => $reference,
+            ]);
+
+            $minimumMilli = (int) round(((float) $locked->stock_minimum) * 1000);
+            $critical = $stockMilli > $minimumMilli && $targetMilli <= $minimumMilli;
+
+            return $movement;
+        });
+
+        $this->refreshDashboardAndNotify($intrant, $critical);
+
+        return $movement;
+    }
+
     private function move(Intrant $intrant, User $actor, $campaign, $type, $quantity, $reason, $reference)
     {
         if (! is_numeric($quantity) || (float) $quantity <= 0) {
             throw ValidationException::withMessages(['quantite' => 'La quantité doit être strictement positive.']);
         }
-
-        if ((int) $actor->exploitation_id !== (int) $intrant->exploitation_id) {
-            abort(403, 'Cet intrant ne relève pas de votre exploitation.');
-        }
+        $this->assertTenant($intrant, $actor);
 
         if ($campaign && (int) $campaign->bassin->exploitation_id !== (int) $intrant->exploitation_id) {
             abort(403, 'La campagne et l’intrant doivent appartenir à la même exploitation.');
@@ -48,7 +94,6 @@ class StockService
             if ($quantityMilli <= 0) {
                 throw ValidationException::withMessages(['quantite' => 'La quantité doit être au moins égale à 0,001.']);
             }
-
             if ($type === 'sortie' && $quantityMilli > $stockMilli) {
                 throw ValidationException::withMessages(['quantite' => 'Le stock disponible est insuffisant.']);
             }
@@ -69,7 +114,6 @@ class StockService
             ]);
 
             if ($type === 'sortie' && $campaign && $locked->categorie === 'aliment' && strtolower($locked->unite) === 'kg') {
-                $campaign->loadMissing('bassin');
                 \App\Models\Activite::create([
                     'exploitation_id' => $locked->exploitation_id,
                     'bassin_id' => $campaign->bassin_id,
@@ -88,12 +132,23 @@ class StockService
             return $movement;
         });
 
-        Cache::forget('aquapi:dashboard:'.$intrant->exploitation_id);
+        $this->refreshDashboardAndNotify($intrant, $critical);
 
+        return $movement;
+    }
+
+    private function assertTenant(Intrant $intrant, User $actor)
+    {
+        if ((int) $actor->exploitation_id !== (int) $intrant->exploitation_id) {
+            abort(403, 'Cet intrant ne relève pas de votre exploitation.');
+        }
+    }
+
+    private function refreshDashboardAndNotify(Intrant $intrant, $critical)
+    {
+        Cache::forget('aquapi:dashboard:'.$intrant->exploitation_id);
         if ($critical) {
             event(new StockCritical($intrant->fresh()));
         }
-
-        return $movement;
     }
 }

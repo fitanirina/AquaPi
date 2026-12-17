@@ -8,6 +8,10 @@
     <div><span class="eyebrow">GESTION DE L’EXPLOITATION</span><h1>{{ $title }}</h1><p>{{ $subtitle }}</p></div>
     @if (auth()->user()->can('create', \App\Models\Bassin::class) && request()->routeIs('operations.bassins')) <a class="button button-primary" href="{{ route('operations.bassins.create') }}">+ Nouveau bassin</a> @endif
     @if (auth()->user()->can('create', \App\Models\Campagne::class) && request()->routeIs('operations.campagnes')) <div class="heading-actions"><a class="button button-primary" href="{{ route('operations.campagnes.create') }}">+ Nouvelle campagne</a><a class="button button-secondary" href="{{ route('operations.lots.create') }}">+ Créer un lot</a></div> @endif
+    @if (request()->routeIs('operations.activites')) <a class="button button-primary" href="{{ route('operations.activites.create') }}">+ Nouvelle activité</a> @endif
+    @if (request()->routeIs('operations.stocks')) <a class="button button-primary" href="{{ route('operations.stocks.mouvements.create') }}">+ Mouvement de stock</a> @endif
+    @if (request()->routeIs('operations.recoltes') && auth()->user()->can('create', \App\Models\LotPoisson::class)) <a class="button button-primary" href="{{ route('operations.recoltes.create') }}">+ Nouvelle récolte</a> @endif
+    @if (request()->routeIs('operations.finances') && auth()->user()->role !== 'technicien') <a class="button button-primary" href="{{ route('operations.finances.create') }}">+ Nouvelle opération</a> @endif
 </div>
 <section class="panel data-panel">
     <form method="GET" class="filter-bar">

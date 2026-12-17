@@ -9,6 +9,7 @@ use App\Models\Bassin;
 use App\Models\Campagne;
 use App\Models\Intrant;
 use App\Models\OperationFinanciere;
+use App\Models\Recolte;
 use Illuminate\Http\Request;
 
 class OperationalPagesController extends Controller
@@ -87,6 +88,25 @@ class OperationalPagesController extends Controller
         return $this->table($request, $query, 'Alertes', 'Anomalies à examiner et à traiter', ['Détectée', 'Gravité', 'Type', 'Bassin', 'Statut', 'Détail'], function ($item) {
             return [optional($item->date_detection)->format('d/m/Y H:i'), $item->gravite, $item->type_alerte.' · '.$item->parametre, optional($item->bassin)->nom, $item->statut, $item->message ?: '—'];
         }, 'date_detection');
+    }
+
+    public function recoltes(Request $request)
+    {
+        $request->validate(['du' => ['nullable', 'date'], 'au' => ['nullable', 'date']]);
+        $query = Recolte::with(['lotPoisson.campagne.bassin', 'utilisateur'])
+            ->whereHas('lotPoisson.campagne.bassin', function ($builder) use ($request) {
+                $builder->where('exploitation_id', $request->user()->exploitation_id);
+            });
+        if ($request->filled('du')) {
+            $query->whereDate('date_recolte', '>=', $request->input('du'));
+        }
+        if ($request->filled('au')) {
+            $query->whereDate('date_recolte', '<=', $request->input('au'));
+        }
+
+        return $this->table($request, $query, 'Récoltes', 'Historique des prélèvements partiels et totaux', ['Date', 'Bassin', 'Campagne', 'Poissons', 'Poids total', 'Poids moyen', 'Prix total'], function ($item) {
+            return [optional($item->date_recolte)->format('d/m/Y H:i'), optional(optional(optional($item->lotPoisson)->campagne)->bassin)->nom, optional(optional($item->lotPoisson)->campagne)->nom, number_format($item->nombre_poissons, 0, ',', ' '), $item->poids_total_kg.' kg', $item->poids_moyen_g.' g', $item->prix_total ? number_format((float) $item->prix_total, 0, ',', ' ').' MGA' : '—'];
+        }, 'date_recolte');
     }
 
     public function finances(Request $request)
