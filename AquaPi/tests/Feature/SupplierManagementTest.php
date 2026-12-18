@@ -41,10 +41,11 @@ class SupplierManagementTest extends TestCase
         $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
         $intrant = Intrant::create(['exploitation_id' => $farm->id, 'nom' => 'Intrant privé', 'categorie' => 'consommable', 'unite' => 'kg', 'quantite_stock' => 0, 'stock_minimum' => 0, 'actif' => true]);
         $supplier = Fournisseur::create(['exploitation_id' => $otherFarm->id, 'nom' => 'Fournisseur privé']);
+        $baselineMovements = \App\Models\MouvementStock::count();
 
         $this->actingAs($manager)->post(route('operations.stocks.mouvements.store'), [
             'intrant_id' => $intrant->id, 'type_mouvement' => 'entree', 'quantite' => 1, 'fournisseur_id' => $supplier->id,
         ])->assertNotFound();
-        $this->assertDatabaseCount('mouvements_stock', 0);
+        $this->assertSame($baselineMovements, \App\Models\MouvementStock::count());
     }
 }

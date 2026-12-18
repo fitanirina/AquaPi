@@ -30,15 +30,20 @@ class PlatformController extends Controller
 
     public function settings()
     {
+        $storageReady = Schema::hasTable('platform_settings');
         $settings = [
             'offline_sensor_minutes' => PlatformSetting::valueFor('offline_sensor_minutes', 15),
             'dashboard_cache_seconds' => PlatformSetting::valueFor('dashboard_cache_seconds', 60),
         ];
-        return view('platform.settings', compact('settings'));
+        return view('platform.settings', compact('settings', 'storageReady'));
     }
 
     public function saveSettings(Request $request)
     {
+        if (! Schema::hasTable('platform_settings')) {
+            return back()->withErrors(['configuration' => 'La base doit être mise à jour. Exécutez « php artisan migrate » depuis le dossier AquaPi.']);
+        }
+
         $data = $request->validate([
             'offline_sensor_minutes' => ['required', 'integer', 'between:1,10080'],
             'dashboard_cache_seconds' => ['required', 'integer', 'between:0,3600'],

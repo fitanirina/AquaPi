@@ -49,7 +49,9 @@ php artisan serve
 php artisan queue:work
 ```
 
-Ouvrir `http://127.0.0.1:8000`.
+Ouvrir `http://127.0.0.1:8000`. Pour démarrer sans VS Code, double-cliquer sur [`lancement.bat`](lancement.bat) à la racine de `AquaPi`; le script vérifie PHP/Composer, prépare les migrations et données de démonstration en local, puis ouvre deux fenêtres séparées pour le serveur et le worker. MySQL/MariaDB doit être démarré et la base `aquapi` doit déjà exister.
+
+Si une erreur `Illuminate\Database\QueryException` apparaît au moment de la connexion, ne relancez pas le serveur en boucle : vérifiez d’abord que `.env` pointe vers la base `aquapi` attendue, puis exécutez `php artisan config:clear` et `php artisan migrate:status`. Si des migrations sont `Pending`, lancez `php artisan migrate`, puis `php artisan db:seed` pour créer les comptes de démonstration. Les migrations ajoutent notamment `users.status`, utilisé pour refuser les comptes désactivés. Ne lancez pas `migrate:fresh` sur une base contenant des données à conserver.
 
 ### Sécurité des comptes et des capteurs
 
@@ -88,6 +90,12 @@ Pour supprimer toutes les tables puis les recréer, uniquement sur une base sans
 php artisan migrate:fresh --seed
 ```
 
+## AquaMap et prévisions
+
+`/gestion/aquamap` affiche les bassins de l’exploitation sur un plan SVG interactif. Les coordonnées, la forme, la rotation et la taille graphique sont conservées séparément du volume physique. Les anciens bassins sans position reçoivent une position à leur première ouverture de la carte; les nouveaux bassins sont placés automatiquement. Le statut « Normal » n’est affiché qu’avec mesure de moins de 24 h et seuils connus; une donnée manquante ou périmée reste explicitement indisponible. Les déplacements sont enregistrés côté serveur et limités au tenant connecté. La carte offre des couches qualité/production/alimentation/alertes/capteurs, un panneau d’historique et une comparaison côte à côte. Appliquer les nouvelles migrations avec `php artisan migrate` avant d’ouvrir la carte.
+
+`/gestion/previsions` (AquaPredict) extrapole sur 30 jours le poids moyen, la biomasse à effectif constant et la consommation alimentaire à partir des pesées et distributions réellement saisies. Les niveaux de confiance dépendent du nombre et de l’espacement des relevés; sans deux pesées valides, la croissance et la biomasse projetée restent vides. Les mortalités, les prix et une date de récolte future ne sont pas inventés.
+
 ## Gestion avancée et exports
 
 - L'administrateur général ouvre `/plateforme` pour la synthèse, `/plateforme/configuration` pour le délai des alertes hors ligne et le cache tableau de bord, et `/plateforme/systeme` pour consulter l'état des tables de files `jobs`/`failed_jobs`.
@@ -97,6 +105,12 @@ php artisan migrate:fresh --seed
 - Un scénario k6 progressif est documenté dans [`docs/test-charge.md`](docs/test-charge.md). Ne l'exécuter que sur un environnement de test avec un capteur dédié; il crée des mesures.
 
 Après mise à jour, lancer `php artisan migrate` après sauvegarde de la base. Ne pas exécuter `migrate:fresh` sur des données à conserver.
+
+## Ventes, facturation et livraisons
+
+Le menu « Ventes & factures » (`/gestion/commercial`) suit les clients, commandes (poisson vendu au kg, prix en MGA), factures de suivi, paiements partiels et livraisons. Les écritures sont isolées par exploitation et les paiements ne peuvent pas dépasser le solde. Aucune sortie de stock n'est déduite automatiquement. Ce module ne fournit pas encore de PDF fiscal, taxes, avoirs ni numérotation légale : valider les règles comptables locales avant tout usage fiscal. La migration commerciale est additive; sauvegarder puis appliquer `php artisan migrate`.
+
+AquaCompare/AquaTwin au sens d'un jumeau numérique validé ne sont pas encore livrés. Voir [`docs/REFONTE-PRODUIT.md`](docs/REFONTE-PRODUIT.md) pour les limites et les travaux à poursuivre.
 
 ## API des mesures de capteurs
 
@@ -115,7 +129,7 @@ La documentation et l'exemple JSON sont dans [`docs/api-capteurs.md`](docs/api-c
 
 ## Tests automatisés
 
-Les tests utilisent une base séparée `aquapi_test` configurée dans `phpunit.xml` et `RefreshDatabase` recrée son schéma. Créer cette base vide dans phpMyAdmin avant les tests; ne changez pas `DB_DATABASE` de `phpunit.xml` vers `aquapi`, car les tests détruisent/recréent leur propre schéma.
+Les tests utilisent SQLite en mémoire (`:memory:`) configuré dans `phpunit.xml` : ils ne touchent ni à la base locale `aquapi`, ni aux données de démonstration, et ne nécessitent pas de créer `aquapi_test` dans phpMyAdmin. Vérifiez que l’extension PHP `pdo_sqlite` est activée; l’application en utilisation normale conserve MySQL via `.env`.
 
 ```powershell
 php artisan test
