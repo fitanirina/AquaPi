@@ -23,7 +23,7 @@ class PlatformAdministrationTest extends TestCase
             ->assertRedirect(route('platform.dashboard'));
         $this->get(route('platform.dashboard'))
             ->assertOk()->assertSee('Vue d’ensemble')->assertSee('Ferme test platform');
-        $this->get(route('platform.exploitations'))
+        $this->get(route('platform.exploitations', ['q' => 'Ferme test platform']))
             ->assertOk()->assertSee('Total exploitations')->assertSee('Ferme test platform');
         $this->get(route('platform.users', ['q' => 'mamy']))
             ->assertOk()->assertSee('Annuaire des utilisateurs')->assertSee('mamy@platform.test')->assertSee('Ferme test platform');
@@ -54,7 +54,7 @@ class PlatformAdministrationTest extends TestCase
         ])->assertRedirect()->assertSessionHas('status');
 
         $this->get(route('platform.settings'))->assertOk()->assertSee('value="25"', false)->assertSee('value="0"', false);
-        $this->get(route('platform.system'))->assertOk()->assertSee('Files & système');
+        $this->get(route('platform.system'))->assertOk()->assertSee('Files & système', false);
     }
 
     public function test_tenant_responsable_cannot_access_platform_admin_pages()

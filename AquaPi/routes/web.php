@@ -2,11 +2,15 @@
 
 use App\Http\Controllers\Web\ActiviteController;
 use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\AuditLogController;
 use App\Http\Controllers\Web\BassinController;
 use App\Http\Controllers\Web\CampagneController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\FournisseurController;
+use App\Http\Controllers\Web\GlobalSearchController;
 use App\Http\Controllers\Web\LotPoissonController;
+use App\Http\Controllers\Web\NotificationCenterController;
+use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\MouvementStockController;
 use App\Http\Controllers\Web\OperationFinanciereController;
 use App\Http\Controllers\Web\OperationalPagesController;
@@ -34,8 +38,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/mot-de-passe-reinitialiser', [PasswordController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'audit.activity'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/mot-de-passe', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::get('/notifications', [NotificationCenterController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/lire-toutes', [NotificationCenterController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/lire', [NotificationCenterController::class, 'markRead'])->name('notifications.read');
+    Route::get('/journal', [AuditLogController::class, 'index'])->name('audit.index');
 
     Route::prefix('plateforme')->name('platform.')->middleware('platform.admin')->group(function () {
         Route::get('/', [PlatformController::class, 'dashboard'])->name('dashboard');
@@ -57,6 +68,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
         Route::prefix('gestion')->name('operations.')->group(function () {
+            Route::get('/recherche', GlobalSearchController::class)->name('search');
             Route::get('/bassins/create', [BassinController::class, 'create'])->name('bassins.create');
             Route::post('/bassins', [BassinController::class, 'store'])->name('bassins.store');
             Route::get('/bassins/{bassin}/edit', [BassinController::class, 'edit'])->name('bassins.edit');

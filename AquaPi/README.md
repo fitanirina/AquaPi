@@ -51,6 +51,8 @@ php artisan queue:work
 
 Ouvrir `http://127.0.0.1:8000`.
 
+Si une erreur `Illuminate\Database\QueryException` apparaît au moment de la connexion, ne relancez pas le serveur en boucle : vérifiez d’abord que `.env` pointe vers la base `aquapi` attendue, puis exécutez `php artisan config:clear` et `php artisan migrate:status`. Si des migrations sont `Pending`, lancez `php artisan migrate`, puis `php artisan db:seed` pour créer les comptes de démonstration. Les migrations ajoutent notamment `users.status`, utilisé pour refuser les comptes désactivés. Ne lancez pas `migrate:fresh` sur une base contenant des données à conserver.
+
 ### Sécurité des comptes et des capteurs
 
 Les mots de passe sont hachés (bcrypt par défaut, 12 rounds). Sur WampServer, testez d’abord la disponibilité native d’Argon2id avant de choisir ce pilote :
@@ -115,7 +117,7 @@ La documentation et l'exemple JSON sont dans [`docs/api-capteurs.md`](docs/api-c
 
 ## Tests automatisés
 
-Les tests utilisent une base séparée `aquapi_test` configurée dans `phpunit.xml` et `RefreshDatabase` recrée son schéma. Créer cette base vide dans phpMyAdmin avant les tests; ne changez pas `DB_DATABASE` de `phpunit.xml` vers `aquapi`, car les tests détruisent/recréent leur propre schéma.
+Les tests utilisent SQLite en mémoire (`:memory:`) configuré dans `phpunit.xml` : ils ne touchent ni à la base locale `aquapi`, ni aux données de démonstration, et ne nécessitent pas de créer `aquapi_test` dans phpMyAdmin. Vérifiez que l’extension PHP `pdo_sqlite` est activée; l’application en utilisation normale conserve MySQL via `.env`.
 
 ```powershell
 php artisan test

@@ -75,6 +75,7 @@ class IoTSensorAuthenticationTest extends TestCase
     {
         list($sensor, $secret) = $this->makeSensor();
         $body = json_encode(['date_mesure' => now()->toIso8601String(), 'ph' => 7.2]);
+        $baselineMeasurements = \App\Models\MesureEau::count();
         $timestamp = (string) time();
         $nonce = bin2hex(random_bytes(16));
         $digest = hash('sha256', $body);
@@ -87,7 +88,7 @@ class IoTSensorAuthenticationTest extends TestCase
         ], str_replace('7.2', '7.9', $body))->assertUnauthorized();
 
         $this->signedPost($sensor, $secret, $body, bin2hex(random_bytes(16)), time() - 600)->assertUnauthorized();
-        $this->assertDatabaseCount('mesures_eau', 0);
+        $this->assertSame($baselineMeasurements, \App\Models\MesureEau::count());
     }
 
     public function test_revoked_secret_and_inactive_farm_cannot_submit_measurements()

@@ -67,5 +67,6 @@ class Kernel extends HttpKernel
         'active.exploitation' => \App\Http\Middleware\EnsureActiveExploitation::class,
         'sensor.hmac' => \App\Http\Middleware\AuthenticateSensorHmac::class,
         'platform.admin' => \App\Http\Middleware\EnsurePlatformAdministrator::class,
+        'audit.activity' => \App\Http\Middleware\AuditUserActions::class,
     ];
 }
