@@ -101,6 +101,7 @@ Route::middleware(['auth', 'audit.activity'])->group(function () {
             Route::get('/recoltes/create', [RecolteController::class, 'create'])->name('recoltes.create');
             Route::post('/recoltes', [RecolteController::class, 'store'])->name('recoltes.store');
             Route::get('/commercial', [CommercialController::class, 'index'])->name('commercial');
+            Route::get('/commercial/factures/{facture}/imprimer', [CommercialController::class, 'printInvoice'])->name('commercial.invoices.print');
             Route::middleware('role:admin,responsable')->group(function () {
                 Route::post('/commercial/clients', [CommercialController::class, 'storeClient'])->name('commercial.clients.store');
                 Route::post('/commercial/commandes', [CommercialController::class, 'storeOrder'])->name('commercial.orders.store');

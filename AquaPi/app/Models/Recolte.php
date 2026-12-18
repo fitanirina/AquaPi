@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\FlushesDashboardCache;
 use Illuminate\Database\Eloquent\Model;
 
 class Recolte extends Model
 {
+    use FlushesDashboardCache;
     use HasFactory;
 
     protected $table = 'recoltes';
@@ -18,4 +20,5 @@ class Recolte extends Model
 
     public function lotPoisson() { return $this->belongsTo(LotPoisson::class); }
     public function utilisateur() { return $this->belongsTo(User::class, 'utilisateur_id'); }
+    public function lignesCommande() { return $this->hasMany(LigneCommande::class); }
 }

@@ -84,12 +84,13 @@ class OperationalPagesController extends Controller
         $query = Intrant::where('exploitation_id', $request->user()->exploitation_id);
         $this->search($query, $request, ['nom', 'categorie']);
         if ($request->boolean('critique')) {
-            $query->whereColumn('quantite_stock', '<=', 'stock_minimum');
+            $query->atOrBelowMinimum();
         }
 
         return $this->table($request, $query, 'Stocks et intrants', 'Niveaux disponibles et seuils minimums', ['Intrant', 'Catégorie', 'Disponible', 'Seuil minimum', 'Prix unitaire', 'État'], function ($item) {
-            $critical = (float) $item->quantite_stock <= (float) $item->stock_minimum;
-            return [$item->nom, $item->categorie, $item->quantite_stock.' '.$item->unite, $item->stock_minimum.' '.$item->unite, $item->prix_unitaire ? number_format((float) $item->prix_unitaire, 0, ',', ' ').' MGA' : '—', $critical ? 'À réapprovisionner' : 'Disponible'];
+            $state = $item->stockState();
+            $label = ['epuise' => 'Épuisé', 'faible' => 'Stock faible', 'au_seuil' => 'Au seuil', 'suffisant' => 'Suffisant'][$state];
+            return [$item->nom, $item->categorie, $item->quantite_stock.' '.$item->unite, $item->stock_minimum.' '.$item->unite, $item->prix_unitaire ? number_format((float) $item->prix_unitaire, 0, ',', ' ').' MGA' : '—', $label];
         }, 'nom', null, [], null, function ($item) {
             return route('operations.stocks.mouvements.create', ['intrant_id' => $item->id]);
         }, 'Mouvement');
@@ -97,13 +98,28 @@ class OperationalPagesController extends Controller
 
     public function alertes(Request $request)
     {
-        $query = Alerte::with('bassin')->where('exploitation_id', $request->user()->exploitation_id);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'statut' => ['nullable', 'in:actives,active,en_cours,resolue,toutes'],
+            'gravite' => ['nullable', 'in:critique,avertissement,information'],
+            'alerte_id' => ['nullable', 'integer'],
+        ]);
+        $query = Alerte::with(['bassin', 'traiteePar'])->where('exploitation_id', $request->user()->exploitation_id);
         $this->search($query, $request, ['type_alerte', 'parametre', 'message']);
-        if ($request->filled('statut')) {
-            $query->where('statut', $request->input('statut'));
+        $status = $filters['statut'] ?? 'actives';
+        if ($status === 'actives') {
+            $query->active();
+        } elseif ($status !== 'toutes') {
+            $query->where('statut', $status);
+        }
+        if (! empty($filters['gravite'])) {
+            $query->where('gravite', $filters['gravite']);
+        }
+        if (! empty($filters['alerte_id'])) {
+            $query->whereKey($filters['alerte_id']);
         }
 
-        $items = $query->orderBy('date_detection', 'desc')->paginate(12)->appends($request->query());
+        $items = $query->orderByDesc('date_detection')->paginate(12)->appends($request->query());
         return view('operations.alerts', compact('items'));
     }
 
@@ -142,7 +158,8 @@ class OperationalPagesController extends Controller
         }
 
         return $this->table($request, $query, 'Finances', 'Dépenses, recettes et marge simplifiée', ['Date', 'Type', 'Catégorie', 'Libellé', 'Campagne', 'Montant'], function ($item) {
-            return [optional($item->date_operation)->format('d/m/Y'), $item->type_operation, $item->categorie, $item->libelle, optional($item->campagne)->nom ?: '—', number_format((float) $item->montant, 0, ',', ' ').' MGA'];
+            $typeLabel = $item->type_operation === 'valorisation_facturee' ? 'Valorisation facturée (non encaissée)' : ucfirst($item->type_operation);
+            return [optional($item->date_operation)->format('d/m/Y'), $typeLabel, $item->categorie, $item->libelle, optional($item->campagne)->nom ?: '—', number_format((float) $item->montant, 0, ',', ' ').' MGA'];
         }, 'date_operation');
     }
 

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Exploitation;
 use App\Models\Intrant;
 use App\Models\User;
+use App\Services\DashboardService;
 use App\Services\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -31,6 +32,22 @@ class StockServiceTest extends TestCase
 
         $this->expectException(ValidationException::class);
         app(StockService::class)->consume($intrant, $user, 2.500);
+    }
+
+    public function test_dashboard_and_stock_model_use_the_same_minimum_threshold_rule()
+    {
+        $farm = Exploitation::factory()->create();
+        $atThreshold = Intrant::create(['exploitation_id' => $farm->id, 'nom' => 'Au seuil', 'categorie' => 'aliment', 'unite' => 'kg', 'quantite_stock' => 5, 'stock_minimum' => 5, 'actif' => true]);
+        $empty = Intrant::create(['exploitation_id' => $farm->id, 'nom' => 'Épuisé', 'categorie' => 'aliment', 'unite' => 'kg', 'quantite_stock' => 0, 'stock_minimum' => 2, 'actif' => true]);
+        Intrant::create(['exploitation_id' => $farm->id, 'nom' => 'Suffisant', 'categorie' => 'aliment', 'unite' => 'kg', 'quantite_stock' => 8, 'stock_minimum' => 2, 'actif' => true]);
+
+        $stats = app(DashboardService::class)->forExploitation($farm);
+        $this->assertSame(2, $stats['critical_stocks']);
+        $this->assertSame([$empty->id, $atThreshold->id], $stats['critical_stock_items']->pluck('id')->sort()->values()->all());
+        $this->assertSame('au_seuil', $atThreshold->stockState());
+        $this->assertSame('epuise', $empty->stockState());
+        $this->assertTrue($atThreshold->isAtOrBelowMinimum());
+        $this->assertTrue($empty->isExhausted());
     }
 
     public function test_consumption_creates_a_movement_and_updates_the_balance()

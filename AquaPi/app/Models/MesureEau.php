@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\FlushesDashboardCache;
 use Illuminate\Database\Eloquent\Model;
 
 class MesureEau extends Model
 {
+    use FlushesDashboardCache;
     use HasFactory;
 
     protected $table = 'mesures_eau';

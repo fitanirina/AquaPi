@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FlushesDashboardCache;
 use Illuminate\Database\Eloquent\Model;
 
 class MouvementStock extends Model
 {
+    use FlushesDashboardCache;
     protected $table = 'mouvements_stock';
     protected $fillable = ['intrant_id', 'utilisateur_id', 'campagne_id', 'fournisseur_id', 'type_mouvement', 'quantite', 'date_mouvement', 'motif', 'reference'];
     protected $casts = ['quantite' => 'decimal:3', 'date_mouvement' => 'datetime'];

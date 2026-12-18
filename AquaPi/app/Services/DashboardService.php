@@ -31,7 +31,9 @@ class DashboardService
             });
             $activeCampaigns = (clone $campaigns)->where('statut', 'en_cours')->count();
             $basinCount = Bassin::where('exploitation_id', $exploitation->id)->count();
-            $occupiedBasinCount = (clone $campaigns)->where('statut', 'en_cours')->distinct()->count('bassin_id');
+            $occupiedBasinCount = Bassin::where('exploitation_id', $exploitation->id)->where('statut', 'occupe')->count();
+            $availableBasinCount = Bassin::where('exploitation_id', $exploitation->id)->where('statut', 'disponible')->count();
+            $maintenanceBasinCount = Bassin::where('exploitation_id', $exploitation->id)->where('statut', 'maintenance')->count();
 
             $lots = LotPoisson::whereHas('campagne.bassin', function ($query) use ($exploitation) {
                 $query->where('exploitation_id', $exploitation->id);
@@ -51,10 +53,9 @@ class DashboardService
                 ? round((max(0, $initialCount - $mortalityCount) / $initialCount) * 100, 1)
                 : null;
 
-            $activeAlerts = Alerte::where('exploitation_id', $exploitation->id)
-                ->whereIn('statut', ['active', 'en_cours'])->count();
-            $criticalStocks = Intrant::where('exploitation_id', $exploitation->id)
-                ->whereColumn('quantite_stock', '<=', 'stock_minimum')->count();
+            $activeAlerts = Alerte::where('exploitation_id', $exploitation->id)->active()->count();
+            $criticalAlerts = Alerte::where('exploitation_id', $exploitation->id)->active()->critical()->count();
+            $criticalStocks = Intrant::where('exploitation_id', $exploitation->id)->atOrBelowMinimum()->count();
 
             $expenses = OperationFinanciere::where('exploitation_id', $exploitation->id)
                 ->where('type_operation', 'depense')->sum('montant');
@@ -77,7 +78,7 @@ class DashboardService
                     ];
                 });
             $criticalStockItems = Intrant::where('exploitation_id', $exploitation->id)
-                ->whereColumn('quantite_stock', '<=', 'stock_minimum')
+                ->atOrBelowMinimum()
                 ->orderBy('quantite_stock')->limit(5)
                 ->get(['id', 'nom', 'quantite_stock', 'stock_minimum', 'unite']);
 
@@ -98,13 +99,15 @@ class DashboardService
             return [
                 'basin_count' => $basinCount,
                 'occupied_basin_count' => $occupiedBasinCount,
-                'available_basin_count' => max(0, $basinCount - $occupiedBasinCount),
+                'available_basin_count' => $availableBasinCount,
+                'maintenance_basin_count' => $maintenanceBasinCount,
                 'active_campaigns' => $activeCampaigns,
                 'fish_count' => $fishCount,
                 'biomass_kg' => round($biomassKg, 2),
                 'survival_rate' => $survivalRate,
                 'mortality_count' => $mortalityCount,
                 'active_alerts' => $activeAlerts,
+                'critical_alerts' => $criticalAlerts,
                 'critical_stocks' => $criticalStocks,
                 'expenses' => (float) $expenses,
                 'income' => (float) $income,

@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Bassin;
+use App\Models\Campagne;
+use App\Models\Capteur;
+use App\Models\Espece;
+use App\Models\MesureEau;
 use App\Models\Exploitation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +39,24 @@ class AquaMapTest extends TestCase
         $created = Bassin::where('exploitation_id', $farm->id)->where('nom', 'Bassin automatiquement placé')->firstOrFail();
         $this->assertSame(335, $created->map_x);
         $this->assertSame(55, $created->map_y);
+    }
+
+    public function test_map_uses_latest_real_measurement_and_species_default_thresholds()
+    {
+        $farm = Exploitation::factory()->create();
+        $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+        $basin = Bassin::create(['exploitation_id' => $farm->id, 'nom' => 'Bassin seuils espèce', 'type' => 'etang', 'statut' => 'occupe']);
+        $species = Espece::create(['nom' => 'Tilapia avec seuils', 'temperature_min' => 25, 'temperature_max' => 32, 'ph_min' => 6, 'ph_max' => 9, 'oxygene_min' => 5, 'actif' => true]);
+        Campagne::create(['bassin_id' => $basin->id, 'espece_id' => $species->id, 'nom' => 'Cycle courant', 'date_debut' => now()->subDays(2)->toDateString(), 'statut' => 'en_cours']);
+        $sensor = Capteur::create(['bassin_id' => $basin->id, 'identifiant' => 'AQUAMAP-REAL-01', 'type_capteur' => 'multi_parametres', 'mode' => 'manuel', 'statut' => 'actif', 'date_derniere_communication' => now()]);
+        MesureEau::create(['capteur_id' => $sensor->id, 'date_mesure' => now(), 'temperature' => 28, 'ph' => 7.2, 'oxygene_dissous' => 7.5]);
+
+        $this->actingAs($manager)->get(route('operations.aquamap'))->assertOk()
+            ->assertViewHas('ponds', function ($ponds) use ($basin) {
+                $item = $ponds->firstWhere('id', $basin->id);
+                return $item && $item['state'] === 'normal' && $item['measurement_recent']
+                    && (float) $item['temperature'] === 28.0 && (float) $item['oxygen'] === 7.5;
+            });
     }
 
     public function test_manager_can_persist_visual_map_edits_but_cannot_edit_another_tenant()

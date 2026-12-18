@@ -3,19 +3,32 @@
 namespace App\Listeners;
 
 use App\Events\WaterAlertDetected;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\WaterAlertNotification;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
-class NotifyWaterAlert implements ShouldQueue
+class NotifyWaterAlert
 {
     public function handle(WaterAlertDetected $event)
     {
         $alert = $event->alerte;
+        try {
+            if (Schema::hasTable('audit_logs')) {
+                AuditLog::firstOrCreate([
+                    'event' => 'Alerte détectée', 'subject_type' => 'Alerte', 'subject_id' => (string) $alert->id,
+                ], [
+                    'user_id' => null, 'exploitation_id' => $alert->exploitation_id,
+                    'route_name' => null, 'method' => 'SYSTEM', 'ip_address' => null,
+                    'created_at' => $alert->date_detection ?: now(),
+                ]);
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
         $users = User::where('exploitation_id', $alert->exploitation_id)
             ->where('status', 'active')
-            ->whereIn('role', ['admin', 'responsable'])
             ->get();
 
         foreach ($users as $user) {

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Events\WaterAlertDetected;
 use App\Models\Alerte;
+use App\Models\Bassin;
 use App\Models\Capteur;
 use App\Models\PlatformSetting;
 use Illuminate\Console\Command;
@@ -23,23 +24,29 @@ class DetectOfflineSensors extends Command
 
         Capteur::with('bassin')->where(function ($query) use ($cutoff) {
             $query->whereNull('date_derniere_communication')->orWhere('date_derniere_communication', '<', $cutoff);
-        })->where('statut', '!=', 'maintenance')->chunkById(100, function ($sensors) use (&$created) {
+        })->where('statut', '!=', 'maintenance')->chunkById(100, function ($sensors) use (&$created, $cutoff) {
             foreach ($sensors as $sensor) {
                 $basin = $sensor->bassin;
                 if (! $basin) {
                     continue;
                 }
-                DB::transaction(function () use ($sensor, $basin, &$created) {
-                    $active = Alerte::where('bassin_id', $basin->id)->where('type_alerte', 'capteur_hors_ligne')
-                        ->where('parametre', (string) $sensor->id)->whereIn('statut', ['active', 'en_cours'])->first();
+                DB::transaction(function () use ($sensor, $basin, &$created, $cutoff) {
+                    $lockedSensor = Capteur::whereKey($sensor->id)->lockForUpdate()->firstOrFail();
+                    $lockedBasin = Bassin::whereKey($lockedSensor->bassin_id)->lockForUpdate()->firstOrFail();
+                    if ($lockedSensor->statut === 'maintenance'
+                        || ($lockedSensor->date_derniere_communication && $lockedSensor->date_derniere_communication->gte($cutoff))) {
+                        return;
+                    }
+                    $active = Alerte::where('bassin_id', $lockedBasin->id)->where('type_alerte', 'capteur_hors_ligne')
+                        ->where('parametre', (string) $lockedSensor->id)->active()->first();
                     if ($active) {
                         return;
                     }
-                    $sensor->statut = 'inactif';
-                    $sensor->save();
+                    $lockedSensor->statut = 'inactif';
+                    $lockedSensor->save();
                     $alert = Alerte::create([
-                        'exploitation_id' => $basin->exploitation_id,
-                        'bassin_id' => $basin->id,
+                        'exploitation_id' => $lockedBasin->exploitation_id,
+                        'bassin_id' => $lockedBasin->id,
                         'type_alerte' => 'capteur_hors_ligne',
                         'parametre' => (string) $sensor->id,
                         'gravite' => 'avertissement',

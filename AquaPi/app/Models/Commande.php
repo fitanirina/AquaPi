@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Commande extends Model
 {
     protected $table = 'commandes';
-    protected $fillable = ['exploitation_id', 'client_id', 'utilisateur_id', 'reference', 'date_commande', 'statut', 'notes'];
+    protected $fillable = ['exploitation_id', 'client_id', 'utilisateur_id', 'reference', 'idempotency_key', 'date_commande', 'statut', 'notes'];
     protected $dates = ['date_commande'];
 
     public function client() { return $this->belongsTo(Client::class); }

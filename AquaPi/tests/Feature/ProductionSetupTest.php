@@ -7,6 +7,7 @@ use App\Models\Campagne;
 use App\Models\Espece;
 use App\Models\Exploitation;
 use App\Models\User;
+use App\Services\DashboardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -45,6 +46,21 @@ class ProductionSetupTest extends TestCase
         ])->assertForbidden();
 
         $this->assertDatabaseMissing('bassins', ['nom' => 'Bassin interdit']);
+    }
+
+    public function test_campaign_lifecycle_keeps_basin_occupancy_and_dashboard_counts_in_sync()
+    {
+        $farm = Exploitation::factory()->create();
+        $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+        $basin = Bassin::create(['exploitation_id' => $farm->id, 'nom' => 'Bassin statut source', 'type' => 'etang', 'statut' => 'disponible']);
+        $species = Espece::create(['nom' => 'Tilapia statut source', 'actif' => true]);
+        $this->actingAs($manager)->post(route('operations.campagnes.store'), [
+            'bassin_id' => $basin->id, 'espece_id' => $species->id, 'nom' => 'Campagne statut source',
+            'date_debut' => now()->toDateString(), 'statut' => 'en_cours',
+        ])->assertRedirect(route('operations.campagnes'));
+        $this->assertSame('occupe', $basin->fresh()->statut);
+        $this->assertSame(0, app(DashboardService::class)->forExploitation($farm)['available_basin_count']);
+        $this->assertSame(1, app(DashboardService::class)->forExploitation($farm)['occupied_basin_count']);
     }
 
     public function test_a_basin_cannot_have_two_active_campaigns()

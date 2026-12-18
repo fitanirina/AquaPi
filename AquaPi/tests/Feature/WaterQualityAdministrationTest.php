@@ -9,6 +9,10 @@ use App\Models\Capteur;
 use App\Models\Espece;
 use App\Models\Exploitation;
 use App\Models\User;
+use App\Notifications\WaterAlertNotification;
+use App\Services\AlertLifecycleService;
+use App\Services\DashboardService;
+use App\Services\WaterQualityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,12 +31,44 @@ class WaterQualityAdministrationTest extends TestCase
             'date_detection' => now(),
         ]);
 
+        $user->notify(new WaterAlertNotification($alert));
         $this->actingAs($user)->patch(route('operations.alertes.resolve', $alert), ['commentaire_resolution' => 'Correction effectuée'])
             ->assertRedirect();
         $this->assertDatabaseHas('alertes', [
             'id' => $alert->id, 'statut' => 'resolue', 'traitee_par_id' => $user->id,
             'commentaire_resolution' => 'Correction effectuée',
         ]);
+        $notification = $user->notifications()->firstOrFail();
+        $this->assertNotNull($notification->read_at);
+        $this->assertNotNull($notification->data['resolved_at']);
+        $this->assertStringContainsString('statut=resolue', $notification->data['url']);
+        $this->actingAs($user)->get(route('operations.alertes'))->assertOk()->assertDontSee('pH bas');
+        $this->get(route('operations.alertes', ['statut' => 'resolue']))->assertOk()->assertSee('pH bas');
+        $stats = app(DashboardService::class)->forExploitation($farm);
+        $this->assertSame(0, $stats['active_alerts']);
+        $this->assertDatabaseHas('audit_logs', ['route_name' => 'operations.alertes.resolve', 'subject_id' => (string) $alert->id]);
+    }
+
+    public function test_active_anomaly_notifies_once_and_can_create_a_new_alert_after_resolution()
+    {
+        $farm = Exploitation::factory()->create();
+        $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+        $basin = Bassin::create(['exploitation_id' => $farm->id, 'nom' => 'B-NEW-ALERT', 'type' => 'etang', 'statut' => 'occupe']);
+        $species = Espece::create(['nom' => 'Tilapia alertes', 'temperature_min' => 25, 'temperature_max' => 32, 'ph_min' => 6, 'ph_max' => 9, 'oxygene_min' => 5, 'actif' => true]);
+        Campagne::create(['bassin_id' => $basin->id, 'espece_id' => $species->id, 'nom' => 'Cycle alertes', 'date_debut' => now()->toDateString(), 'statut' => 'en_cours']);
+        $sensor = Capteur::create(['bassin_id' => $basin->id, 'identifiant' => 'ALERT-REPEAT-01', 'type_capteur' => 'oxygene', 'mode' => 'manuel', 'statut' => 'actif']);
+        $service = app(WaterQualityService::class);
+
+        $first = $service->record($sensor->load('bassin'), $manager, ['date_mesure' => now(), 'oxygene_dissous' => 2.5])->alertes->first();
+        $service->record($sensor->fresh()->load('bassin'), $manager, ['date_mesure' => now()->addSecond(), 'oxygene_dissous' => 2.4]);
+        $this->assertSame(1, Alerte::where('bassin_id', $basin->id)->count());
+        $this->assertSame(1, $manager->notifications()->count());
+
+        app(AlertLifecycleService::class)->resolve($first, $manager, 'Action terrain');
+        $service->record($sensor->fresh()->load('bassin'), $manager, ['date_mesure' => now()->addSeconds(2), 'oxygene_dissous' => 2.3]);
+        $this->assertSame(2, Alerte::where('bassin_id', $basin->id)->count());
+        $this->assertSame(1, Alerte::where('bassin_id', $basin->id)->active()->count());
+        $this->assertSame(2, $manager->notifications()->count());
     }
 
     public function test_other_tenant_cannot_resolve_alert()
@@ -78,6 +114,8 @@ class WaterQualityAdministrationTest extends TestCase
         ])->assertRedirect(route('operations.water.measurements'));
         $this->assertDatabaseHas('mesures_eau', ['capteur_id' => $sensor->id, 'oxygene_dissous' => 2.5]);
         $this->assertDatabaseHas('alertes', ['bassin_id' => $basin->id, 'parametre' => 'oxygene_dissous', 'statut' => 'active']);
+        $this->assertSame(1, $user->notifications()->count());
+        $this->assertSame('alerte_qualite_eau', $user->notifications()->first()->data['type']);
         $this->get(route('operations.water.measurements', ['graph' => 'oxygene_dissous']))
             ->assertOk()->assertSee('TENDANCE RÉCENTE')->assertSee('2.5');
         $this->get(route('operations.water.measurements.export'))

@@ -24,7 +24,7 @@ class AquaMapController extends Controller
             ->with([
                 'campagnes' => function ($query) { $query->where('statut', 'en_cours'); },
                 'campagnes.espece', 'campagnes.lotPoisson', 'capteurs',
-                'alertes' => function ($query) { $query->where('statut', 'active')->orderByDesc('date_detection'); },
+                'alertes' => function ($query) { $query->active()->orderByDesc('date_detection'); },
             ])->orderBy('nom')->get();
 
         $sensorIds = $ponds->flatMap(function ($pond) { return $pond->capteurs->pluck('id'); })->unique()->values();
@@ -46,11 +46,21 @@ class AquaMapController extends Controller
             ->selectRaw('SUM(COALESCE(quantite_aliment_kg, 0)) AS kg_7_days')->groupBy('bassin_id')->get()->keyBy('bassin_id');
 
         $items = $ponds->map(function ($pond) use ($latestBySensor, $thresholds, $feedByBasin) {
-            $sensor = $pond->capteurs->sortByDesc('date_derniere_communication')->first();
-            $measurement = $sensor ? $latestBySensor->get($sensor->id) : null;
+            $measurement = $pond->capteurs->map(function ($candidate) use ($latestBySensor) {
+                return $latestBySensor->get($candidate->id);
+            })->filter()->sortBy('date_mesure')->last();
+            $sensor = $measurement
+                ? $pond->capteurs->firstWhere('id', $measurement->capteur_id)
+                : $pond->capteurs->sortByDesc('date_derniere_communication')->first();
             $campaign = $pond->campagnes->first();
             $lot = $campaign ? $campaign->lotPoisson : null;
             $threshold = $campaign ? $thresholds->get($campaign->espece_id) : null;
+            $species = $campaign ? $campaign->espece : null;
+            $temperatureMin = $threshold && $threshold->temperature_min !== null ? $threshold->temperature_min : optional($species)->temperature_min;
+            $temperatureMax = $threshold && $threshold->temperature_max !== null ? $threshold->temperature_max : optional($species)->temperature_max;
+            $phMin = $threshold && $threshold->ph_min !== null ? $threshold->ph_min : optional($species)->ph_min;
+            $phMax = $threshold && $threshold->ph_max !== null ? $threshold->ph_max : optional($species)->ph_max;
+            $oxygenMin = $threshold && $threshold->oxygene_min !== null ? $threshold->oxygene_min : optional($species)->oxygene_min;
             $activeAlerts = $pond->alertes;
             $now = now();
             $measurementRecent = $measurement && $measurement->date_mesure
@@ -58,14 +68,13 @@ class AquaMapController extends Controller
                 && $measurement->date_mesure->lte($now);
             $fishCount = $lot ? (int) $lot->quantite_actuelle : null;
             $biomass = $lot ? ((int) $lot->quantite_actuelle * (float) $lot->poids_moyen_actuel_g / 1000) : null;
-            $waterComplete = $measurementRecent && $threshold
-                && $measurement->temperature !== null && $measurement->ph !== null && $measurement->oxygene_dissous !== null
-                && $threshold->temperature_min !== null && $threshold->temperature_max !== null
-                && $threshold->ph_min !== null && $threshold->ph_max !== null && $threshold->oxygene_min !== null;
+            $waterComplete = $measurementRecent && $temperatureMin !== null && $temperatureMax !== null
+                && $phMin !== null && $phMax !== null && $oxygenMin !== null
+                && $measurement->temperature !== null && $measurement->ph !== null && $measurement->oxygene_dissous !== null;
             $outOfRange = $waterComplete && (
-                $measurement->temperature < $threshold->temperature_min || $measurement->temperature > $threshold->temperature_max
-                || $measurement->ph < $threshold->ph_min || $measurement->ph > $threshold->ph_max
-                || $measurement->oxygene_dissous < $threshold->oxygene_min
+                $measurement->temperature < $temperatureMin || $measurement->temperature > $temperatureMax
+                || $measurement->ph < $phMin || $measurement->ph > $phMax
+                || $measurement->oxygene_dissous < $oxygenMin
             );
 
             if ($pond->statut === 'maintenance') $state = 'inactive';

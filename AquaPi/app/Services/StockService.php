@@ -7,6 +7,8 @@ use App\Models\Campagne;
 use App\Models\Fournisseur;
 use App\Models\Intrant;
 use App\Models\MouvementStock;
+use App\Notifications\StockCriticalNotification;
+use Illuminate\Notifications\DatabaseNotification;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -152,8 +154,25 @@ class StockService
     private function refreshDashboardAndNotify(Intrant $intrant, $critical)
     {
         Cache::forget('aquapi:dashboard:'.$intrant->exploitation_id);
+        $fresh = $intrant->fresh();
         if ($critical) {
-            event(new StockCritical($intrant->fresh()));
+            event(new StockCritical($fresh));
+            return;
+        }
+        if (! $fresh->isAtOrBelowMinimum()) {
+            $recipientIds = User::where('exploitation_id', $fresh->exploitation_id)->pluck('id');
+            DatabaseNotification::query()->where('type', StockCriticalNotification::class)
+                ->where('notifiable_type', User::class)->whereIn('notifiable_id', $recipientIds)->get()
+                ->filter(function (DatabaseNotification $notification) use ($fresh) {
+                    return (int) data_get($notification->data, 'intrant_id') === (int) $fresh->id
+                        && empty(data_get($notification->data, 'resolved_at'));
+                })->each(function (DatabaseNotification $notification) {
+                    $data = $notification->data;
+                    $data['resolved_at'] = now()->toIso8601String();
+                    $notification->data = $data;
+                    $notification->read_at = $notification->read_at ?: now();
+                    $notification->save();
+                });
         }
     }
 }

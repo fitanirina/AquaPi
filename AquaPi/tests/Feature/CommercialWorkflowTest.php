@@ -2,11 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Models\Bassin;
+use App\Models\Campagne;
 use App\Models\Client;
 use App\Models\Commande;
 use App\Models\Exploitation;
 use App\Models\Facture;
+use App\Models\Espece;
+use App\Models\LotPoisson;
+use App\Models\Recolte;
+use App\Models\OperationFinanciere;
 use App\Models\User;
+use App\Services\CampaignPerformanceService;
+use App\Services\DashboardService;
+use App\Services\HarvestService;
+use Illuminate\Support\Str;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -19,13 +29,19 @@ class CommercialWorkflowTest extends TestCase
         $farm = Exploitation::factory()->create();
         $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
         $client = Client::create(['exploitation_id' => $farm->id, 'nom' => 'Client local']);
-        $this->actingAs($manager)->post(route('operations.commercial.orders.store'), [
-            'client_id' => $client->id, 'date_commande' => '2026-12-17',
+        $orderData = [
+            'client_id' => $client->id, 'idempotency_key' => (string) Str::uuid(), 'date_commande' => '2026-12-17',
             'lignes' => [
                 ['description' => 'Tilapia', 'quantite_kg' => '10.5', 'prix_unitaire_mga' => '12000'],
                 ['description' => 'Carpe', 'quantite_kg' => '2', 'prix_unitaire_mga' => '15000'],
             ],
-        ])->assertRedirect(route('operations.commercial'));
+        ];
+        $this->actingAs($manager)->post(route('operations.commercial.orders.store'), $orderData)
+            ->assertRedirect(route('operations.commercial'));
+        $this->post(route('operations.commercial.orders.store'), $orderData)
+            ->assertRedirect(route('operations.commercial'));
+        $this->assertSame(1, Commande::count());
+        $this->assertSame(1, Facture::count());
 
         $order = Commande::with('facture', 'livraison', 'lignes')->firstOrFail();
         $this->assertEquals(156000, $order->facture->total_mga);
@@ -33,9 +49,15 @@ class CommercialWorkflowTest extends TestCase
         $this->assertSame('preparation', $order->livraison->statut);
         $invoice = $order->facture;
 
-        $this->post(route('operations.commercial.payments.store', $invoice), [
-            'montant_mga' => '50000', 'mode' => 'mobile_money', 'date_paiement' => '2026-12-17',
-        ])->assertRedirect();
+        $paymentData = [
+            'idempotency_key' => (string) Str::uuid(), 'montant_mga' => '50000',
+            'mode' => 'mobile_money', 'date_paiement' => '2026-12-17',
+        ];
+        $this->post(route('operations.commercial.payments.store', $invoice), $paymentData)->assertRedirect();
+        $this->post(route('operations.commercial.payments.store', $invoice), $paymentData)->assertRedirect();
+        $this->assertSame(1, $invoice->fresh()->paiements()->count());
+        $this->assertSame(1, OperationFinanciere::where('facture_id', $invoice->id)->count());
+        $this->assertEquals(50000, OperationFinanciere::where('facture_id', $invoice->id)->sum('montant'));
         $this->assertSame('partiellement_payee', $invoice->fresh()->statut);
         $this->assertEquals(106000, $invoice->fresh()->soldeDu());
 
@@ -43,6 +65,41 @@ class CommercialWorkflowTest extends TestCase
             'montant_mga' => '200000', 'mode' => 'especes', 'date_paiement' => '2026-12-17',
         ])->assertSessionHasErrors();
         $this->assertEquals(50000, $invoice->fresh()->paiements()->sum('montant_mga'));
+    }
+
+    public function test_sale_can_reserve_a_real_harvest_and_only_paid_amounts_enter_finances()
+    {
+        $farm = Exploitation::factory()->create();
+        $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+        $client = Client::create(['exploitation_id' => $farm->id, 'nom' => 'Acheteur récolte']);
+        $basin = Bassin::create(['exploitation_id' => $farm->id, 'nom' => 'Bassin vente récolte', 'type' => 'etang', 'statut' => 'occupe']);
+        $species = Espece::create(['nom' => 'Tilapia vendu', 'actif' => true]);
+        $campaign = Campagne::create(['bassin_id' => $basin->id, 'espece_id' => $species->id, 'nom' => 'Cycle récolté', 'date_debut' => now()->subDays(20)->toDateString(), 'statut' => 'en_cours']);
+        $lot = LotPoisson::create(['campagne_id' => $campaign->id, 'date_empoissonnement' => now()->subDays(20)->toDateString(), 'quantite_initiale' => 100, 'quantite_actuelle' => 80, 'poids_moyen_initial_g' => 100, 'poids_moyen_actuel_g' => 250, 'statut' => 'en_elevage']);
+        $harvest = app(HarvestService::class)->record($lot, $manager, 20, 5, 50000);
+
+        $this->actingAs($manager)->post(route('operations.commercial.orders.store'), [
+            'client_id' => $client->id, 'idempotency_key' => (string) Str::uuid(), 'date_commande' => now()->toDateString(),
+            'lignes' => [['recolte_id' => $harvest->id, 'quantite_kg' => 3, 'prix_unitaire_mga' => 20000]],
+        ])->assertRedirect(route('operations.commercial'));
+
+        $invoice = Facture::with('commande.lignes')->firstOrFail();
+        $this->assertEquals($harvest->id, $invoice->commande->lignes->first()->recolte_id);
+        $this->assertEquals(60000, $invoice->total_mga);
+        $this->assertDatabaseHas('operations_financieres', ['reference' => 'RECOLTE-'.$harvest->id, 'type_operation' => 'valorisation_facturee', 'facture_id' => $invoice->id]);
+        $this->assertEquals(0, OperationFinanciere::where('type_operation', 'recette')->sum('montant'));
+
+        $this->post(route('operations.commercial.payments.store', $invoice), [
+            'idempotency_key' => (string) Str::uuid(), 'montant_mga' => 25000, 'mode' => 'mobile_money', 'date_paiement' => now()->toDateString(),
+        ])->assertRedirect();
+        $this->assertEquals(25000, OperationFinanciere::where('facture_id', $invoice->id)->where('type_operation', 'recette')->sum('montant'));
+        $this->assertEquals(25000, app(DashboardService::class)->forExploitation($farm)['income']);
+        $metrics = app(CampaignPerformanceService::class)->forCampaign($campaign);
+        $this->assertEquals(25000, $metrics['income']);
+
+        $this->post(route('operations.commercial.orders.update', $invoice->commande), [
+            '_method' => 'PATCH', 'statut' => 'annulee',
+        ])->assertSessionHasErrors('statut');
     }
 
     public function test_order_and_invoice_routes_enforce_tenant_boundaries()

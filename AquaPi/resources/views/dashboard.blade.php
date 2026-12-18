@@ -9,12 +9,12 @@
 </div>
 
 <div class="metric-grid">
-    <article class="metric-card"><div class="metric-top"><span class="metric-label">Bassins</span><span class="metric-symbol aqua">◉</span></div><strong>{{ $stats['basin_count'] }}</strong><small>{{ $stats['occupied_basin_count'] }} occupé(s) · {{ $stats['available_basin_count'] }} disponible(s)</small><div class="mini-track"><span style="width: {{ $stats['basin_count'] ? min(100, round($stats['occupied_basin_count'] / $stats['basin_count'] * 100)) : 0 }}%"></span></div></article>
+    <article class="metric-card"><div class="metric-top"><span class="metric-label">Bassins</span><span class="metric-symbol aqua">◉</span></div><strong>{{ $stats['basin_count'] }}</strong><small>{{ $stats['occupied_basin_count'] }} occupé(s) · {{ $stats['available_basin_count'] }} disponible(s) · {{ $stats['maintenance_basin_count'] }} en maintenance</small><div class="mini-track"><span style="width: {{ $stats['basin_count'] ? min(100, round($stats['occupied_basin_count'] / $stats['basin_count'] * 100)) : 0 }}%"></span></div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-label">Campagnes en cours</span><span class="metric-symbol green">↗</span></div><strong>{{ $stats['active_campaigns'] }}</strong><small>Cycles de production actifs</small><div class="metric-accent green-accent"></div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-label">Effectif estimé</span><span class="metric-symbol blue">♧</span></div><strong>{{ number_format($stats['fish_count'], 0, ',', ' ') }}</strong><small>Poissons actuellement suivis</small><div class="metric-accent blue-accent"></div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-label">Biomasse estimée</span><span class="metric-symbol aqua">≈</span></div><strong>{{ number_format($stats['biomass_kg'], 1, ',', ' ') }} <small class="unit">kg</small></strong><small>Estimation basée sur le poids moyen</small><div class="metric-accent aqua-accent"></div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-label">Survie estimée</span><span class="metric-symbol green">%</span></div><strong>{{ $stats['survival_rate'] === null ? '—' : number_format($stats['survival_rate'], 1, ',', ' ') }}@if ($stats['survival_rate'] !== null)<small class="unit">%</small>@endif</strong><small>Mortalités enregistrées déduites; récoltes exclues</small><div class="mini-track"><span class="green-track" style="width: {{ min(100, $stats['survival_rate'] ?? 0) }}%"></span></div></article>
-    <article class="metric-card {{ $stats['active_alerts'] ? 'metric-warning' : '' }}"><div class="metric-top"><span class="metric-label">Alertes actives</span><span class="metric-symbol orange">!</span></div><strong>{{ $stats['active_alerts'] }}</strong><small>Qualité de l’eau et suivi terrain</small><div class="metric-accent orange-accent"></div></article>
+    <article class="metric-card {{ $stats['active_alerts'] ? 'metric-warning' : '' }}"><div class="metric-top"><span class="metric-label">Alertes actives</span><span class="metric-symbol orange">!</span></div><strong>{{ $stats['active_alerts'] }}</strong><small>{{ $stats['critical_alerts'] }} critique(s) non résolue(s)</small><div class="metric-accent orange-accent"></div></article>
 </div>
 
 <div class="dashboard-grid">
@@ -49,7 +49,7 @@
         <div class="panel-heading"><div><span class="eyebrow">GESTION DES STOCKS</span><h2>À réapprovisionner</h2></div><a class="text-link" href="{{ route('operations.stocks', ['critique' => 1]) }}">Voir les stocks <span>→</span></a></div>
         @if ($stats['critical_stock_items']->isEmpty())<div class="empty-state"><strong>Aucun stock critique détecté</strong><p>Les intrants sont au-dessus de leur seuil minimum.</p></div>@else
         <div class="table-wrap"><table><thead><tr><th>Intrant</th><th>Disponible</th><th>Minimum</th><th>État</th></tr></thead><tbody>
-        @foreach ($stats['critical_stock_items'] as $intrant)<tr><td>{{ $intrant->nom }}</td><td>{{ $intrant->quantite_stock }} {{ $intrant->unite }}</td><td>{{ $intrant->stock_minimum }} {{ $intrant->unite }}</td><td><span class="status-pill metric-warning">Critique</span></td></tr>@endforeach
+        @foreach ($stats['critical_stock_items'] as $intrant)<tr><td>{{ $intrant->nom }}</td><td>{{ $intrant->quantite_stock }} {{ $intrant->unite }}</td><td>{{ $intrant->stock_minimum }} {{ $intrant->unite }}</td><td><span class="status-pill metric-warning">{{ ['epuise' => 'Épuisé', 'faible' => 'Stock faible', 'au_seuil' => 'Au seuil', 'suffisant' => 'Suffisant'][$intrant->stockState()] }}</span></td></tr>@endforeach
         </tbody></table></div>@endif
     </section>
 </div>

@@ -19,8 +19,15 @@ class CampagneService
         return DB::transaction(function () use ($user, $data, $basin) {
             $lockedBasin = Bassin::whereKey($basin->id)->lockForUpdate()->firstOrFail();
             $this->ensureNoOtherActiveCampaign($lockedBasin->id, null, $data['statut']);
+            if ($data['statut'] === 'en_cours' && $lockedBasin->statut === 'maintenance') {
+                throw ValidationException::withMessages(['bassin_id' => 'Un bassin en maintenance ne peut pas démarrer une campagne.']);
+            }
 
             $campaign = Campagne::create($data);
+            if ($data['statut'] === 'en_cours' && $lockedBasin->statut !== 'occupe') {
+                $lockedBasin->statut = 'occupe';
+                $lockedBasin->save();
+            }
             Cache::forget('aquapi:dashboard:'.$user->exploitation_id);
 
             return $campaign;
@@ -43,13 +50,30 @@ class CampagneService
         sort($basinIds);
 
         return DB::transaction(function () use ($user, $campaign, $data, $basinIds, $newBasin) {
+            $lockedBasins = [];
             foreach ($basinIds as $basinId) {
-                Bassin::whereKey($basinId)->lockForUpdate()->firstOrFail();
+                $lockedBasins[$basinId] = Bassin::whereKey($basinId)->lockForUpdate()->firstOrFail();
             }
 
             $this->ensureNoOtherActiveCampaign($newBasin->id, $campaign->id, $data['statut']);
+            $targetBasin = $lockedBasins[$newBasin->id];
+            if ($data['statut'] === 'en_cours' && $targetBasin->statut === 'maintenance') {
+                throw ValidationException::withMessages(['bassin_id' => 'Un bassin en maintenance ne peut pas démarrer une campagne.']);
+            }
             $campaign->fill($data);
             $campaign->save();
+            if ($data['statut'] === 'en_cours' && $targetBasin->statut !== 'occupe') {
+                $targetBasin->statut = 'occupe';
+                $targetBasin->save();
+            }
+            if ($currentBasin !== $newBasin->id || $data['statut'] !== 'en_cours') {
+                $previousBasin = $lockedBasins[$currentBasin];
+                $anotherActive = Campagne::where('bassin_id', $currentBasin)->where('statut', 'en_cours')->exists();
+                if (! $anotherActive && $previousBasin->statut === 'occupe') {
+                    $previousBasin->statut = 'disponible';
+                    $previousBasin->save();
+                }
+            }
             Cache::forget('aquapi:dashboard:'.$user->exploitation_id);
 
             return $campaign;

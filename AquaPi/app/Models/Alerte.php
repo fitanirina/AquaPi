@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Concerns\FlushesDashboardCache;
 use Illuminate\Database\Eloquent\Model;
 
 class Alerte extends Model
 {
+    use FlushesDashboardCache;
     use HasFactory;
 
     protected $table = 'alertes';
@@ -20,4 +22,19 @@ class Alerte extends Model
     public function mesureEau() { return $this->belongsTo(MesureEau::class); }
     public function bassin() { return $this->belongsTo(Bassin::class); }
     public function traiteePar() { return $this->belongsTo(User::class, 'traitee_par_id'); }
+
+    public function scopeActive($query)
+    {
+        return $query->whereIn('statut', ['active', 'en_cours']);
+    }
+
+    public function scopeCritical($query)
+    {
+        return $query->where('gravite', 'critique');
+    }
+
+    public function isActive()
+    {
+        return in_array($this->statut, ['active', 'en_cours'], true);
+    }
 }

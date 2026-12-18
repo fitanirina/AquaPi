@@ -59,8 +59,9 @@ class WaterQualityService
             Alerte::where('bassin_id', $lockedBasin->id)
                 ->where('type_alerte', 'capteur_hors_ligne')
                 ->where('parametre', (string) $lockedSensor->id)
-                ->whereIn('statut', ['active', 'en_cours'])
-                ->update(['statut' => 'resolue', 'date_resolution' => now(), 'updated_at' => now()]);
+                ->active()->get()->each(function (Alerte $alert) {
+                    app(AlertLifecycleService::class)->resolve($alert);
+                });
 
             $campaign = Campagne::where('bassin_id', $lockedSensor->bassin_id)
                 ->where('statut', 'en_cours')
@@ -132,7 +133,7 @@ class WaterQualityService
             $activeAlert = Alerte::where('bassin_id', $sensor->bassin_id)
                 ->where('type_alerte', 'eau')
                 ->where('parametre', $parameter)
-                ->whereIn('statut', ['active', 'en_cours'])
+                ->active()
                 ->first();
 
             if ($expected !== null && ! $activeAlert) {
@@ -152,9 +153,7 @@ class WaterQualityService
                 ]);
                 event(new WaterAlertDetected($alert));
             } elseif ($expected === null && $activeAlert) {
-                $activeAlert->statut = 'resolue';
-                $activeAlert->date_resolution = now();
-                $activeAlert->save();
+                app(AlertLifecycleService::class)->resolve($activeAlert);
             }
         }
     }

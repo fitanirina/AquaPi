@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Alerte;
 use App\Models\MesureEau;
 use App\Services\WaterQualityService;
+use App\Services\AlertLifecycleService;
 use App\Models\Bassin;
 use App\Models\Capteur;
 use App\Models\Espece;
@@ -46,19 +47,16 @@ class WaterQualityController extends Controller
         return $data;
     }
 
-    public function resolveAlert(Request $request, Alerte $alerte)
+    public function resolveAlert(Request $request, Alerte $alerte, AlertLifecycleService $lifecycle)
     {
         $this->authorize('update', $alerte);
         $data = $request->validate(['commentaire_resolution' => ['nullable', 'string', 'max:1000']]);
-        if (! in_array($alerte->statut, ['active', 'en_cours'], true)) {
+        if (! $alerte->isActive()) {
             return back()->withErrors(['alerte' => 'Cette alerte est déjà traitée.']);
         }
-        $alerte->statut = 'resolue';
-        $alerte->date_resolution = now();
-        $alerte->traitee_par_id = $request->user()->id;
-        $alerte->commentaire_resolution = $data['commentaire_resolution'] ?? null;
-        $alerte->save();
-        return back()->with('status', 'Alerte marquée comme résolue.');
+
+        $lifecycle->resolve($alerte, $request->user(), $data['commentaire_resolution'] ?? null);
+        return back()->with('status', 'Alerte marquée comme résolue; elle reste consultable dans l’historique.');
     }
 
     public function measurements(Request $request)

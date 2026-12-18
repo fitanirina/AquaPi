@@ -44,7 +44,13 @@ class AquaPredictService
                     && $activity->quantite_aliment_kg !== null;
             });
             $feed14Days = $feeding->sum('quantite_aliment_kg');
-            $feedForecast30Days = $feeding->isNotEmpty() ? ((float) $feed14Days / 14) * 30 : null;
+            $feedingDays = $feeding->map(function ($activity) { return $activity->date_activite->toDateString(); })->unique()->sort()->values();
+            $feedSpanDays = $feedingDays->count() >= 2
+                ? \Illuminate\Support\Carbon::parse($feedingDays->first())->diffInDays(\Illuminate\Support\Carbon::parse($feedingDays->last()))
+                : 0;
+            $feedForecast30Days = $feedingDays->count() >= 3 && $feedSpanDays >= 7
+                ? ((float) $feed14Days / 14) * 30
+                : null;
 
             return [
                 'campaign_id' => $campaign->id,
@@ -57,6 +63,8 @@ class AquaPredictService
                 'projected_weight_30d' => $projectedWeight,
                 'projected_biomass_30d' => $projectedBiomass,
                 'feed_14d_kg' => $feeding->isNotEmpty() ? (float) $feed14Days : null,
+                'feed_days' => $feedingDays->count(),
+                'feed_span_days' => $feedSpanDays,
                 'feed_30d_kg' => $feedForecast30Days,
                 'weighing_count' => $weighings->count(),
                 'span_days' => $elapsedDays,
