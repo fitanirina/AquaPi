@@ -18,6 +18,8 @@
             <a href="{{ route('platform.dashboard') }}" class="nav-link {{ request()->routeIs('platform.dashboard') ? 'active' : '' }}"><span class="nav-icon">▦</span>Vue d’ensemble</a>
             <a href="{{ route('platform.exploitations') }}" class="nav-link {{ request()->routeIs('platform.exploitations*') || request()->routeIs('platform.exploitation.*') ? 'active' : '' }}"><span class="nav-icon">◉</span>Exploitations</a>
             <a href="{{ route('platform.users') }}" class="nav-link {{ request()->routeIs('platform.users') ? 'active' : '' }}"><span class="nav-icon">♙</span>Utilisateurs</a>
+            <a href="{{ route('platform.settings') }}" class="nav-link {{ request()->routeIs('platform.settings*') ? 'active' : '' }}"><span class="nav-icon">⚙</span>Configuration</a>
+            <a href="{{ route('platform.system') }}" class="nav-link {{ request()->routeIs('platform.system') ? 'active' : '' }}"><span class="nav-icon">▤</span>Files & système</a>
         </nav>
         @else
         <div class="nav-caption">ESPACE EXPLOITATION</div>
@@ -27,6 +29,7 @@
             <a href="{{ route('operations.campagnes') }}" class="nav-link {{ request()->routeIs('operations.campagnes') ? 'active' : '' }}"><span class="nav-icon">◷</span>Campagnes</a>
             <a href="{{ route('operations.activites') }}" class="nav-link {{ request()->routeIs('operations.activites') ? 'active' : '' }}"><span class="nav-icon">☷</span>Activités</a>
             <a href="{{ route('operations.stocks') }}" class="nav-link {{ request()->routeIs('operations.stocks') ? 'active' : '' }}"><span class="nav-icon">▤</span>Stocks & intrants</a>
+            @if (in_array(auth()->user()->role, ['admin', 'responsable'], true))<a href="{{ route('operations.fournisseurs') }}" class="nav-link {{ request()->routeIs('operations.fournisseurs*') ? 'active' : '' }}"><span class="nav-icon">◫</span>Fournisseurs</a>@endif
             <a href="{{ route('operations.recoltes') }}" class="nav-link {{ request()->routeIs('operations.recoltes') ? 'active' : '' }}"><span class="nav-icon">◉</span>Récoltes</a>
             <a href="{{ route('operations.alertes') }}" class="nav-link {{ request()->routeIs('operations.alertes*') ? 'active' : '' }}"><span class="nav-icon">♧</span>Alertes</a>
             <a href="{{ route('operations.water.measurements') }}" class="nav-link {{ request()->routeIs('operations.water.measurements*') ? 'active' : '' }}"><span class="nav-icon">≈</span>Mesures d’eau</a>

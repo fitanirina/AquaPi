@@ -5,17 +5,19 @@ namespace App\Console\Commands;
 use App\Events\WaterAlertDetected;
 use App\Models\Alerte;
 use App\Models\Capteur;
+use App\Models\PlatformSetting;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class DetectOfflineSensors extends Command
 {
-    protected $signature = 'aquapi:sensors-offline {--minutes=15 : Minutes without communication before considering a sensor offline}';
+    protected $signature = 'aquapi:sensors-offline {--minutes= : Override the configured minutes without communication}';
     protected $description = 'Detect silent sensors and create deduplicated operational alerts';
 
     public function handle()
     {
-        $minutes = max(1, (int) $this->option('minutes'));
+        $configuredMinutes = PlatformSetting::valueFor('offline_sensor_minutes', 15);
+        $minutes = max(1, (int) ($this->option('minutes') ?: $configuredMinutes));
         $cutoff = now()->subMinutes($minutes);
         $created = 0;
 

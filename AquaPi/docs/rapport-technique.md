@@ -49,7 +49,10 @@ Les fonctions livrées couvrent :
 - mesures d'eau depuis l'interface ou API, seuils personnalisés, alertes et statut des capteurs;
 - recherche, filtres, tri et pagination sur les listes opérationnelles; l'historique d'activités filtre aussi par bassin, campagne, période, type et utilisateur;
 - fiche de performance d'une campagne et comparaison des productions récoltées, avec indicateurs de marge, alimentation, mortalités et objectif;
-- stocks critiques mis en évidence sur le tableau de bord.
+- stocks critiques mis en évidence sur le tableau de bord;
+- tableau administrateur avec annuaire des utilisateurs, paramètres de délai capteur/cache et supervision en lecture seule des tables de queue;
+- répertoire de fournisseurs propre à chaque exploitation, associé aux entrées de stock;
+- graphe des 30 derniers relevés d'un paramètre d'eau, export CSV des mesures/campagnes et rapport campagne imprimable en PDF depuis le navigateur.
 
 La saisie manuelle des mesures facilite la démonstration en l'absence de matériel connecté; elle passe par le même service métier que l'API.
 
@@ -68,7 +71,7 @@ La saisie manuelle des mesures facilite la démonstration en l'absence de matér
 
 ## 6. Modèle de données
 
-Le modèle comprend 15 tables métier : `exploitations`, `users`, `bassins`, `especes`, `campagnes`, `lots_poissons`, `intrants`, `mouvements_stock`, `activites`, `capteurs`, `mesures_eau`, `seuils_qualite`, `alertes`, `recoltes` et `operations_financieres`. Les tables de support Laravel (jobs, notifications, migrations, etc.) sont techniques et hors du décompte.
+Le noyau initial comprend 15 tables métier. L'extension de traçabilité fournisseur ajoute `fournisseurs`, soit 16 tables métier : `exploitations`, `users`, `bassins`, `especes`, `campagnes`, `lots_poissons`, `intrants`, `mouvements_stock`, `activites`, `capteurs`, `mesures_eau`, `seuils_qualite`, `alertes`, `recoltes`, `operations_financieres` et `fournisseurs`. Cette 16e table est justifiée par le besoin d'un répertoire normalisé, isolé par exploitation, et de relier les fournisseurs aux entrées de stock. `platform_settings` et `failed_jobs` restent des tables techniques de configuration/queue et ne sont pas des entités métier piscicoles.
 
 Les relations détaillées, cardinalités et diagramme Mermaid sont fournis dans [`diagramme-modele-donnees.md`](diagramme-modele-donnees.md). Les décisions du modèle évitent une table séparée pour chaque type d'activité : mortalité et croissance sont des enregistrements structurés dans `activites`. Le catalogue d'espèces est global, alors que les seuils appliqués sont propres à l'exploitation.
 
@@ -148,7 +151,7 @@ La mise à jour d'une base comportant déjà des données se fait avec `php arti
 
 L'application n'intègre pas physiquement un fabricant de capteurs; le protocole d'ingestion est documenté et les mesures peuvent être simulées ou saisies manuellement. Les recommandations du tableau de bord sont des indicateurs calculés à partir des saisies, pas des prescriptions vétérinaires ou aquacoles. La procédure de récupération de compte, la distribution sécurisée des mots de passe provisoires et le déploiement en production nécessitent une configuration supplémentaire.
 
-Pistes d'évolution : export PDF/CSV des campagnes, historique graphique des paramètres d'eau, gestion des fournisseurs, réinitialisation sécurisée des mots de passe, tests de charge et supervision des queues. Toute évolution doit conserver la limite et la cohérence du modèle métier, l'isolation tenant et les versions imposées par l'environnement scolaire.
+Les exports CSV des campagnes et mesures, la fiche imprimable des campagnes (enregistrement PDF depuis le navigateur), le graphe des 30 dernières mesures sélectionnées, le répertoire fournisseur et l'association fournisseur aux entrées de stock sont implémentés. L'administration dispose aussi d'une configuration pour le cache du tableau de bord et le délai d'alerte capteur hors ligne, ainsi que d'une supervision de lecture seule des jobs et failed jobs. Le script de charge k6 est fourni, mais doit être exécuté et documenté sur une instance de test; la supervision ne prouve pas à elle seule que worker et ordonnanceur sont en cours d'exécution. Les rapports finaux, captures et résultats réels de validation restent à compléter par l'étudiant.
 
 ## 17. Préparation de la démonstration
 

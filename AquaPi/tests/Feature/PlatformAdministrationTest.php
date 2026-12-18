@@ -38,6 +38,17 @@ class PlatformAdministrationTest extends TestCase
             ->assertRedirect(route('platform.dashboard'));
     }
 
+    public function test_platform_admin_can_configure_dashboard_and_sensor_alert_thresholds()
+    {
+        $admin = User::factory()->create(['exploitation_id' => null, 'role' => 'admin']);
+        $this->actingAs($admin)->put(route('platform.settings.save'), [
+            'offline_sensor_minutes' => 25, 'dashboard_cache_seconds' => 0,
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $this->get(route('platform.settings'))->assertOk()->assertSee('value="25"', false)->assertSee('value="0"', false);
+        $this->get(route('platform.system'))->assertOk()->assertSee('Files & système');
+    }
+
     public function test_tenant_responsable_cannot_access_platform_admin_pages()
     {
         $manager = User::factory()->create(['role' => 'responsable']);

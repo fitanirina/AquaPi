@@ -10,6 +10,7 @@ use App\Models\Exploitation;
 use App\Models\Intrant;
 use App\Models\LotPoisson;
 use App\Models\OperationFinanciere;
+use App\Models\PlatformSetting;
 use Illuminate\Support\Facades\Cache;
 
 class DashboardService
@@ -23,7 +24,8 @@ class DashboardService
 
     public function forExploitation(Exploitation $exploitation)
     {
-        return Cache::remember('aquapi:dashboard:'.$exploitation->id, 60, function () use ($exploitation) {
+        $ttl = (int) PlatformSetting::valueFor('dashboard_cache_seconds', 60);
+        $resolver = function () use ($exploitation) {
             $campaigns = Campagne::whereHas('bassin', function ($query) use ($exploitation) {
                 $query->where('exploitation_id', $exploitation->id);
             });
@@ -114,7 +116,11 @@ class DashboardService
                 'critical_stock_items' => $criticalStockItems,
                 'recommendations' => $recommendations,
             ];
-        });
+        };
+
+        return $ttl > 0
+            ? Cache::remember('aquapi:dashboard:'.$exploitation->id, $ttl, $resolver)
+            : $resolver();
     }
 
     public function forget($exploitationId)

@@ -2,7 +2,7 @@
 
 **Version :** 1.0\
 **Statut :** Proposition de conception à valider\
-**Périmètre :** 15 tables métier principales
+**Périmètre :** 16 tables métier après ajout justifié des fournisseurs
 
 ## 1. Objectif
 
@@ -17,7 +17,7 @@ des autres exploitations.
 
 ## 2. Décisions métier retenues
 
-1.  Le modèle comporte **15 tables métier principales**.
+1.  Le noyau comprend 15 tables métier; l'extension demandée de traçabilité des approvisionnements ajoute `fournisseurs` comme 16e table métier. Elle normalise les coordonnées des fournisseurs et relie ceux-ci aux entrées de stock, par exploitation. `platform_settings` et `failed_jobs` sont des tables techniques, non comptées comme entités métier.
 2.  Les suivis de croissance et de mortalité sont enregistrés comme des
     activités structurées dans `activites` ; aucune table `suivis_lot`
     supplémentaire n'est créée.
@@ -39,7 +39,7 @@ des autres exploitations.
     opérations financières sont rattachés à une exploitation,
     directement ou par une relation métier contrôlée.
 
-## 3. Liste des 15 tables
+## 3. Liste des 16 tables métier
 
     N° Table                      Rôle
   ---- -------------------------- --------------------------------------------
@@ -58,11 +58,12 @@ des autres exploitations.
     13 `alertes`                  Anomalies et alertes générées
     14 `recoltes`                 Récoltes partielles ou totales
     15 `operations_financieres`   Dépenses et recettes
+    16 `fournisseurs`             Répertoire par exploitation et traçabilité des entrées
 
 > Les tables techniques éventuellement ajoutées par Laravel ou par un
 > système d'authentification (sessions, cache, migrations,
 > réinitialisation de mot de passe, etc.) ne sont pas comptées dans les
-> 15 tables métier. Pour rester compatible avec l'authentification Laravel,
+> 16 tables métier après extension fournisseur. Pour rester compatible avec l'authentification Laravel,
 > l'entité métier `utilisateurs` est stockée dans la table physique `users`
 > déjà créée par le squelette; la migration AquaPi l'étend avec son rôle,
 > son statut et son rattachement à l'exploitation.
@@ -80,8 +81,11 @@ auto-incrémentés. Les dates sont stockées en `date`, `datetime` ou
   ---------------------------- ---------------- ---------------------------
   `id`                         BIGINT           PK
   `nom`                        VARCHAR(150)     Obligatoire
+  `type_exploitation`          VARCHAR(80)      Obligatoire
   `responsable`                VARCHAR(150)     Facultatif
-  `adresse`                    VARCHAR(255)     Facultatif
+  `adresse`                    VARCHAR(255)     Localisation, facultatif
+  `superficie_ha`              DECIMAL(10,2)    Facultatif
+  `capacite_m3`                DECIMAL(12,2)    Facultatif
   `telephone`                  VARCHAR(30)      Facultatif
   `email`                      VARCHAR(150)     Facultatif
   `devise`                     CHAR(3)          Par défaut `MGA`
@@ -242,6 +246,7 @@ selon la catégorie si nécessaire.
   `id`                         BIGINT           PK
   `intrant_id`                 BIGINT           FK vers `intrants.id`
   `utilisateur_id`             BIGINT           FK vers `utilisateurs.id`
+  `fournisseur_id`             BIGINT           FK nullable vers `fournisseurs.id` pour les entrées
   `type_mouvement`             VARCHAR(20)      Entrée, sortie, ajustement
   `quantite`                   DECIMAL(12,3)    Strictement positive
   `date_mouvement`             DATETIME         Obligatoire
@@ -253,6 +258,10 @@ Chaque mouvement doit modifier le stock de l'intrant dans une
 transaction. Une sortie ne doit jamais rendre le stock négatif. Utiliser
 un verrouillage de ligne (`lockForUpdate`) lors des opérations
 concurrentes.
+
+### 4.8.1 `fournisseurs`
+
+Chaque fournisseur appartient à une exploitation et conserve les coordonnées utiles à l'approvisionnement. Une entrée de stock peut référencer un fournisseur; la clé étrangère est nullable pour conserver l'historique existant et permettre les achats sans fournisseur déclaré.
 
 ### 4.9 `activites`
 
@@ -678,12 +687,6 @@ doivent être confirmées avant de générer les migrations :
 
 ## 9. Conclusion
 
-Ce modèle propose une base cohérente de **15 tables métier** pour
-AquaPi. Il couvre la gestion des exploitations, la production piscicole,
-les stocks, les activités, les capteurs, la qualité de l'eau, les
-alertes, les récoltes et les finances.
+Le modèle implémenté comprend **16 tables métier**, dont `fournisseurs` ajouté pour tracer les approvisionnements. Il couvre les exploitations, la production piscicole, les stocks, les activités, les capteurs, la qualité de l'eau, les alertes, les récoltes et les finances.
 
-Il constitue une **base de conception à valider** avant la génération
-des migrations Laravel. La validation définitive devra notamment
-vérifier les cardinalités, les règles d'unicité, les contraintes
-multi-exploitations et les cinq points à préciser ci-dessus.
+Les migrations Laravel sont la référence pour l'état exact du schéma. Ce document conserve certaines décisions initiales; avant une remise académique, vérifier ses cardinalités et exemples contre les migrations actuelles, en particulier les champs de profil d'exploitation, `fournisseur_id` sur les mouvements et les tables techniques.

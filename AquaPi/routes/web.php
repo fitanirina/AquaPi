@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\BassinController;
 use App\Http\Controllers\Web\CampagneController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\FournisseurController;
 use App\Http\Controllers\Web\LotPoissonController;
 use App\Http\Controllers\Web\MouvementStockController;
 use App\Http\Controllers\Web\OperationFinanciereController;
@@ -39,7 +40,12 @@ Route::middleware('auth')->group(function () {
     Route::prefix('plateforme')->name('platform.')->middleware('platform.admin')->group(function () {
         Route::get('/', [PlatformController::class, 'dashboard'])->name('dashboard');
         Route::get('/utilisateurs', [PlatformController::class, 'users'])->name('users');
+        Route::get('/configuration', [PlatformController::class, 'settings'])->name('settings');
+        Route::put('/configuration', [PlatformController::class, 'saveSettings'])->name('settings.save');
+        Route::get('/systeme', [PlatformController::class, 'system'])->name('system');
         Route::get('/exploitations', [PlatformController::class, 'exploitations'])->name('exploitations');
+        Route::get('/exploitations/{exploitation}/modifier', [PlatformController::class, 'editExploitation'])->name('exploitations.edit');
+        Route::put('/exploitations/{exploitation}', [PlatformController::class, 'updateExploitation'])->name('exploitations.update');
         Route::post('/exploitations', [PlatformController::class, 'storeExploitation'])->name('exploitations.store');
         Route::patch('/exploitations/{exploitation}/statut', [PlatformController::class, 'updateStatus'])->name('exploitations.status');
         Route::get('/exploitations/{exploitation}/utilisateurs', [UserManagementController::class, 'platformIndex'])->name('exploitation.users');
@@ -57,6 +63,8 @@ Route::middleware('auth')->group(function () {
             Route::put('/bassins/{bassin}', [BassinController::class, 'update'])->name('bassins.update');
             Route::delete('/bassins/{bassin}', [BassinController::class, 'destroy'])->name('bassins.destroy');
 
+            Route::get('/campagnes/export.csv', [CampagneController::class, 'exportCsv'])->name('campagnes.export');
+            Route::get('/campagnes/export/imprimer', [CampagneController::class, 'printReport'])->name('campagnes.print');
             Route::get('/campagnes/create', [CampagneController::class, 'create'])->name('campagnes.create');
             Route::post('/campagnes', [CampagneController::class, 'store'])->name('campagnes.store');
             Route::get('/campagnes/{campagne}', [CampagneController::class, 'show'])->name('campagnes.show');
@@ -78,8 +86,14 @@ Route::middleware('auth')->group(function () {
             Route::get('/campagnes', [OperationalPagesController::class, 'campagnes'])->name('campagnes');
             Route::get('/activites', [OperationalPagesController::class, 'activites'])->name('activites');
             Route::get('/stocks', [OperationalPagesController::class, 'stocks'])->name('stocks');
+            Route::middleware('role:admin,responsable')->group(function () {
+                Route::get('/fournisseurs', [FournisseurController::class, 'index'])->name('fournisseurs');
+                Route::post('/fournisseurs', [FournisseurController::class, 'store'])->name('fournisseurs.store');
+                Route::patch('/fournisseurs/{fournisseur}', [FournisseurController::class, 'updateStatus'])->name('fournisseurs.status');
+            });
             Route::get('/alertes', [OperationalPagesController::class, 'alertes'])->name('alertes');
             Route::patch('/alertes/{alerte}/resoudre', [WaterQualityController::class, 'resolveAlert'])->name('alertes.resolve');
+            Route::get('/qualite/mesures/export.csv', [WaterQualityController::class, 'exportMeasurementsCsv'])->name('water.measurements.export');
             Route::get('/qualite/mesures', [WaterQualityController::class, 'measurements'])->name('water.measurements');
             Route::post('/qualite/mesures', [WaterQualityController::class, 'storeMeasurement'])->name('water.measurements.store');
             Route::get('/qualite/seuils', [WaterQualityController::class, 'thresholds'])->name('water.thresholds');

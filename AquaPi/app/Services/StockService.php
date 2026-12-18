@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Events\StockCritical;
 use App\Models\Campagne;
+use App\Models\Fournisseur;
 use App\Models\Intrant;
 use App\Models\MouvementStock;
 use App\Models\User;
@@ -14,9 +15,12 @@ use Illuminate\Validation\ValidationException;
 class StockService
 {
     /** Enregistre une entrée de stock et actualise le solde dans une transaction. */
-    public function receive(Intrant $intrant, User $actor, $quantity, $reason = null, $reference = null)
+    public function receive(Intrant $intrant, User $actor, $quantity, $reason = null, $reference = null, Fournisseur $supplier = null)
     {
-        return $this->move($intrant, $actor, null, 'entree', $quantity, $reason, $reference);
+        if ($supplier && (int) $supplier->exploitation_id !== (int) $intrant->exploitation_id) {
+            abort(403, 'Le fournisseur et l’intrant doivent appartenir à la même exploitation.');
+        }
+        return $this->move($intrant, $actor, null, 'entree', $quantity, $reason, $reference, $supplier ? $supplier->id : null);
     }
 
     /** Enregistre une consommation; un stock insuffisant est toujours refusé. */
@@ -74,7 +78,7 @@ class StockService
         return $movement;
     }
 
-    private function move(Intrant $intrant, User $actor, $campaign, $type, $quantity, $reason, $reference)
+    private function move(Intrant $intrant, User $actor, $campaign, $type, $quantity, $reason, $reference, $supplierId = null)
     {
         if (! is_numeric($quantity) || (float) $quantity <= 0) {
             throw ValidationException::withMessages(['quantite' => 'La quantité doit être strictement positive.']);
@@ -86,7 +90,7 @@ class StockService
         }
 
         $critical = false;
-        $movement = DB::transaction(function () use ($intrant, $actor, $campaign, $type, $quantity, $reason, $reference, &$critical) {
+        $movement = DB::transaction(function () use ($intrant, $actor, $campaign, $type, $quantity, $reason, $reference, $supplierId, &$critical) {
             $locked = Intrant::whereKey($intrant->id)->lockForUpdate()->firstOrFail();
             $quantityMilli = (int) round(((float) $quantity) * 1000);
             $stockMilli = (int) round(((float) $locked->quantite_stock) * 1000);
@@ -106,6 +110,7 @@ class StockService
                 'intrant_id' => $locked->id,
                 'utilisateur_id' => $actor->id,
                 'campagne_id' => $campaign ? $campaign->id : null,
+                'fournisseur_id' => $supplierId,
                 'type_mouvement' => $type,
                 'quantite' => number_format($quantityMilli / 1000, 3, '.', ''),
                 'date_mouvement' => now(),
