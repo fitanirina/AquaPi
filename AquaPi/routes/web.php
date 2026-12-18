@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Web\ActiviteController;
+use App\Http\Controllers\Web\AquaMapController;
+use App\Http\Controllers\Web\AquaPredictController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\AuditLogController;
 use App\Http\Controllers\Web\BassinController;
@@ -68,6 +70,12 @@ Route::middleware(['auth', 'audit.activity'])->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
         Route::prefix('gestion')->name('operations.')->group(function () {
+            Route::get('/aquamap', [AquaMapController::class, 'index'])->name('aquamap');
+            Route::get('/previsions', AquaPredictController::class)->name('predict');
+            Route::get('/aquamap/bassins/{bassin}', [AquaMapController::class, 'detail'])->name('aquamap.detail');
+            Route::middleware('role:admin,responsable')->group(function () {
+                Route::patch('/aquamap/bassins/{bassin}', [AquaMapController::class, 'update'])->name('aquamap.update');
+            });
             Route::get('/recherche', GlobalSearchController::class)->name('search');
             Route::get('/bassins/create', [BassinController::class, 'create'])->name('bassins.create');
             Route::post('/bassins', [BassinController::class, 'store'])->name('bassins.store');

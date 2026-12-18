@@ -29,6 +29,12 @@ Les requêtes de recherche limitent chaque catégorie à cinq résultats et util
 
 La recherche SQL partielle (`LIKE`) privilégie ici la compatibilité avec SQLite et MySQL et les index déjà présents; elle ne remplace pas un moteur de recherche volumineux. Pour une flotte de production nettement plus importante, évaluer les index de texte plein et mesurer la charge réelle avant d’introduire une infrastructure additionnelle.
 
+## Extension AquaMap et AquaPredict
+
+AquaMap ajoute un plan SVG interactif multi-couche avec drag/pan, zoom, recherche, états de qualité conservateurs, édition du dessin (forme, taille, orientation), détails métier, historique récent et comparaison de deux à quatre bassins. Une migration additive ajoute uniquement des colonnes de coordonnées et de dessin sur `bassins`; elle ne touche pas aux mesures ou données de production. AquaPredict fournit une extrapolation descriptive à 30 jours à partir de pesées périodiques et de la moyenne alimentaire observée, avec confiance proportionnelle à la couverture de l’historique.
+
+Ces deux modules ne simulent ni météo, ni mortalité future, ni prix ni récolte garantie. AquaMap ne signale « Normal » qu’avec données d’eau récentes (moins de 24 h) et seuils de l’espèce disponibles; sinon l’état est explicitement indisponible.
+
 ## Mise en service et limites de validation
 
 Avant déploiement, exécuter `php artisan migrate --force` pour créer le journal d’audit, puis `php artisan test`. Cette session de travail n’a pas d’interpréteur PHP disponible; ces commandes, les migrations et le rendu navigateur ne peuvent donc pas être certifiés ici. Les migrations existantes restent nécessaires à l’application complète. Le journal commence à collecter les événements une fois sa migration appliquée; aucune rétrospective n’est fabriquée.

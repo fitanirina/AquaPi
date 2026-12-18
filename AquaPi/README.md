@@ -90,6 +90,12 @@ Pour supprimer toutes les tables puis les recréer, uniquement sur une base sans
 php artisan migrate:fresh --seed
 ```
 
+## AquaMap et prévisions
+
+`/gestion/aquamap` affiche les bassins de l’exploitation sur un plan SVG interactif. Les coordonnées, la forme, la rotation et la taille graphique sont conservées séparément du volume physique. Les anciens bassins sans position reçoivent une position à leur première ouverture de la carte; les nouveaux bassins sont placés automatiquement. Le statut « Normal » n’est affiché qu’avec mesure de moins de 24 h et seuils connus; une donnée manquante ou périmée reste explicitement indisponible. Les déplacements sont enregistrés côté serveur et limités au tenant connecté. La carte offre des couches qualité/production/alimentation/alertes/capteurs, un panneau d’historique et une comparaison côte à côte. Appliquer les nouvelles migrations avec `php artisan migrate` avant d’ouvrir la carte.
+
+`/gestion/previsions` (AquaPredict) extrapole sur 30 jours le poids moyen, la biomasse à effectif constant et la consommation alimentaire à partir des pesées et distributions réellement saisies. Les niveaux de confiance dépendent du nombre et de l’espacement des relevés; sans deux pesées valides, la croissance et la biomasse projetée restent vides. Les mortalités, les prix et une date de récolte future ne sont pas inventés.
+
 ## Gestion avancée et exports
 
 - L'administrateur général ouvre `/plateforme` pour la synthèse, `/plateforme/configuration` pour le délai des alertes hors ligne et le cache tableau de bord, et `/plateforme/systeme` pour consulter l'état des tables de files `jobs`/`failed_jobs`.
