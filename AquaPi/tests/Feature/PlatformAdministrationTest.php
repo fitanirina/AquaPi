@@ -42,8 +42,7 @@ class PlatformAdministrationTest extends TestCase
 
     public function test_missing_settings_migration_uses_safe_dashboard_defaults()
     {
-        Schema::drop('platform_settings');
-
+        Schema::shouldReceive('hasTable')->once()->with('platform_settings')->andReturn(false);
         $this->assertSame(60, PlatformSetting::valueFor('dashboard_cache_seconds', 60));
     }
 
@@ -55,7 +54,7 @@ class PlatformAdministrationTest extends TestCase
         ])->assertRedirect()->assertSessionHas('status');
 
         $this->get(route('platform.settings'))->assertOk()->assertSee('value="25"', false)->assertSee('value="0"', false);
-        $this->get(route('platform.system'))->assertOk()->assertSee('Files & système');
+        $this->get(route('platform.system'))->assertOk()->assertSee('Files & système', false);
     }
 
     public function test_tenant_responsable_cannot_access_platform_admin_pages()
