@@ -38,3 +38,11 @@ Ces deux modules ne simulent ni météo, ni mortalité future, ni prix ni récol
 ## Mise en service et limites de validation
 
 Avant déploiement, exécuter `php artisan migrate --force` pour créer le journal d’audit, puis `php artisan test`. Cette session de travail n’a pas d’interpréteur PHP disponible; ces commandes, les migrations et le rendu navigateur ne peuvent donc pas être certifiés ici. Les migrations existantes restent nécessaires à l’application complète. Le journal commence à collecter les événements une fois sa migration appliquée; aucune rétrospective n’est fabriquée.
+
+## Extension commerciale
+
+Le module Ventes & factures permet de créer des clients tenant-scoped, saisir des commandes avec lignes de poissons en kg et prix en MGA, générer une facture due à 30 jours, enregistrer des paiements partiels/intégraux avec contrôle de solde, puis suivre l'état et les informations de livraison. Une commande payée ne peut pas être annulée depuis cet écran : un avoir reste une procédure comptable explicite. Les commandes ne déduisent pas automatiquement de stocks, car aucune règle de stock de poisson vendable n'est configurée dans le domaine existant.
+
+Les factures produites sont des enregistrements de suivi; la génération PDF, taxes, avoirs, numérotation légale, export comptable et notification client ne sont pas encore fournis et doivent être vérifiés/configurés selon les obligations locales avant usage comme facture fiscale. AquaCompare/AquaTwin avancés restent à construire : les comparaisons descriptives actuelles ne constituent pas un jumeau numérique validé.
+
+La migration commerciale est additive. Après sauvegarde et configuration, tester en préproduction puis exécuter `php artisan migrate` et `php artisan test`. PHP n'étant pas disponible ici, les tests, migrations et rendu ne sont pas certifiés dans cet environnement.

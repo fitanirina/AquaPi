@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\AuditLogController;
 use App\Http\Controllers\Web\BassinController;
 use App\Http\Controllers\Web\CampagneController;
+use App\Http\Controllers\Web\CommercialController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\FournisseurController;
 use App\Http\Controllers\Web\GlobalSearchController;
@@ -99,6 +100,13 @@ Route::middleware(['auth', 'audit.activity'])->group(function () {
             Route::post('/stocks/mouvements', [MouvementStockController::class, 'store'])->name('stocks.mouvements.store');
             Route::get('/recoltes/create', [RecolteController::class, 'create'])->name('recoltes.create');
             Route::post('/recoltes', [RecolteController::class, 'store'])->name('recoltes.store');
+            Route::get('/commercial', [CommercialController::class, 'index'])->name('commercial');
+            Route::middleware('role:admin,responsable')->group(function () {
+                Route::post('/commercial/clients', [CommercialController::class, 'storeClient'])->name('commercial.clients.store');
+                Route::post('/commercial/commandes', [CommercialController::class, 'storeOrder'])->name('commercial.orders.store');
+                Route::patch('/commercial/commandes/{commande}', [CommercialController::class, 'updateOrder'])->name('commercial.orders.update');
+                Route::post('/commercial/factures/{facture}/paiements', [CommercialController::class, 'storePayment'])->name('commercial.payments.store');
+            });
             Route::get('/finances/create', [OperationFinanciereController::class, 'create'])->name('finances.create');
             Route::post('/finances', [OperationFinanciereController::class, 'store'])->name('finances.store');
 

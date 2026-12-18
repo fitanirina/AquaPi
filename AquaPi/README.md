@@ -106,6 +106,12 @@ php artisan migrate:fresh --seed
 
 Après mise à jour, lancer `php artisan migrate` après sauvegarde de la base. Ne pas exécuter `migrate:fresh` sur des données à conserver.
 
+## Ventes, facturation et livraisons
+
+Le menu « Ventes & factures » (`/gestion/commercial`) suit les clients, commandes (poisson vendu au kg, prix en MGA), factures de suivi, paiements partiels et livraisons. Les écritures sont isolées par exploitation et les paiements ne peuvent pas dépasser le solde. Aucune sortie de stock n'est déduite automatiquement. Ce module ne fournit pas encore de PDF fiscal, taxes, avoirs ni numérotation légale : valider les règles comptables locales avant tout usage fiscal. La migration commerciale est additive; sauvegarder puis appliquer `php artisan migrate`.
+
+AquaCompare/AquaTwin au sens d'un jumeau numérique validé ne sont pas encore livrés. Voir [`docs/REFONTE-PRODUIT.md`](docs/REFONTE-PRODUIT.md) pour les limites et les travaux à poursuivre.
+
 ## API des mesures de capteurs
 
 La documentation et l'exemple JSON sont dans [`docs/api-capteurs.md`](docs/api-capteurs.md). Les routes v1 permettent de consulter et transmettre les mesures de qualité de l'eau et sont protégées par Sanctum.
