@@ -61,6 +61,8 @@ class DashboardService
                 ->where('type_operation', 'depense')->sum('montant');
             $income = OperationFinanciere::where('exploitation_id', $exploitation->id)
                 ->where('type_operation', 'recette')->sum('montant');
+            $billedValue = OperationFinanciere::where('exploitation_id', $exploitation->id)
+                ->where('type_operation', 'valorisation_facturee')->sum('montant');
 
             $campaignPerformance = $this->campaignPerformanceService->forExploitation($exploitation->id)
                 ->sortByDesc('harvested_kg')->take(5)->values()->map(function ($row) {
@@ -111,6 +113,7 @@ class DashboardService
                 'critical_stocks' => $criticalStocks,
                 'expenses' => (float) $expenses,
                 'income' => (float) $income,
+                'billed_value' => (float) $billedValue,
                 'margin' => (float) $income - (float) $expenses,
                 'recent_activities' => Activite::with(['bassin', 'utilisateur'])
                     ->where('exploitation_id', $exploitation->id)

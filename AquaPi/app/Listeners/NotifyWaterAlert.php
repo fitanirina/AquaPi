@@ -6,6 +6,7 @@ use App\Events\WaterAlertDetected;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\WaterAlertNotification;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
@@ -32,7 +33,12 @@ class NotifyWaterAlert
             ->get();
 
         foreach ($users as $user) {
-            $user->notify(new WaterAlertNotification($alert));
+            $duplicate = DatabaseNotification::query()->where('type', WaterAlertNotification::class)
+                ->where('notifiable_type', User::class)->where('notifiable_id', $user->id)
+                ->where('data->alerte_id', (string) $alert->id)->exists();
+            if (! $duplicate) {
+                $user->notify(new WaterAlertNotification($alert));
+            }
         }
 
         Log::warning('Alerte qualité de l’eau détectée.', [

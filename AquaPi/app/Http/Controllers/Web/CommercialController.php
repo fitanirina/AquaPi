@@ -133,35 +133,89 @@ class CommercialController extends Controller
     public function updateOrder(Request $request, Commande $commande)
     {
         abort_unless((int) $commande->exploitation_id === (int) $request->user()->exploitation_id, 404);
-        $data = $request->validate(['statut' => ['required', Rule::in(['confirmee', 'en_preparation', 'prete', 'livree', 'annulee'])], 'transporteur' => 'nullable|string|max:120', 'reference_suivi' => 'nullable|string|max:120', 'date_livraison_prevue' => 'nullable|date']);
-        if ($commande->statut === 'annulee' && $data['statut'] !== 'annulee') {
+        if ($commande->statut === 'annulee' && $request->input('statut') !== 'annulee') {
             return back()->withErrors(['statut' => 'Une commande annulée ne peut pas être réouverte; créez une nouvelle commande.']);
         }
-        if ($data['statut'] === 'annulee' && $commande->facture()->exists() && $commande->facture->paiements()->exists()) {
-            return back()->withErrors(['statut' => 'Une commande ayant reçu un paiement ne peut être annulée ici. Enregistrez un avoir selon votre procédure comptable.']);
-        }
+        $data = $request->validate([
+            'statut' => ['required', Rule::in(['confirmee', 'en_preparation', 'prete', 'livree', 'annulee'])],
+            'transporteur' => 'nullable|string|max:120', 'reference_suivi' => 'nullable|string|max:120',
+            'date_livraison_prevue' => 'nullable|date',
+            'lignes' => ['sometimes', 'array', 'min:1', 'max:40'],
+            'lignes.*.id' => ['required_with:lignes', 'integer'],
+            'lignes.*.description' => ['required_with:lignes', 'string', 'max:180'],
+            'lignes.*.quantite_kg' => ['required_with:lignes', 'numeric', 'min:0.001', 'max:1000000'],
+            'lignes.*.prix_unitaire_mga' => ['required_with:lignes', 'numeric', 'min:0', 'max:1000000000'],
+        ]);
+
         DB::transaction(function () use ($commande, $data, $request) {
-            $commande->statut = $data['statut'];
-            $commande->save();
-            $delivery = $commande->livraison()->firstOrCreate([], ['statut' => 'preparation']);
-            $delivery->fill(['utilisateur_id' => $request->user()->id, 'statut' => $data['statut'] === 'livree' ? 'livree' : ($data['statut'] === 'annulee' ? 'annulee' : ($data['statut'] === 'prete' ? 'prete' : 'preparation')), 'transporteur' => $data['transporteur'] ?? $delivery->transporteur, 'reference_suivi' => $data['reference_suivi'] ?? $delivery->reference_suivi, 'date_livraison_prevue' => $data['date_livraison_prevue'] ?? $delivery->date_livraison_prevue, 'date_livraison_reelle' => $data['statut'] === 'livree' ? now() : $delivery->date_livraison_reelle])->save();
-            if ($data['statut'] === 'annulee' && $commande->facture) {
-                $invoice = $commande->facture;
+            $lockedOrder = Commande::whereKey($commande->id)->lockForUpdate()->firstOrFail();
+            if ((int) $lockedOrder->exploitation_id !== (int) $request->user()->exploitation_id) {
+                abort(404);
+            }
+            $invoice = $lockedOrder->facture()->lockForUpdate()->first();
+            if ($invoice && (int) $invoice->exploitation_id !== (int) $lockedOrder->exploitation_id) {
+                abort(404);
+            }
+            if ($data['statut'] === 'annulee' && $invoice && $invoice->paiements()->exists()) {
+                throw ValidationException::withMessages(['statut' => 'Une commande ayant reçu un paiement ne peut pas être annulée ici. Enregistrez un avoir selon votre procédure comptable.']);
+            }
+            if (isset($data['lignes'])) {
+                if (! $invoice || $invoice->statut === 'annulee' || $invoice->paiements()->exists()) {
+                    throw ValidationException::withMessages(['lignes' => 'Les lignes ne peuvent être modifiées qu’avant tout encaissement et sur une facture non annulée.']);
+                }
+                $existingLines = $lockedOrder->lignes()->lockForUpdate()->get()->keyBy('id');
+                $submittedIds = array_map('intval', array_column($data['lignes'], 'id'));
+                if (count($submittedIds) !== $existingLines->count() || count(array_unique($submittedIds)) !== count($submittedIds)) {
+                    throw ValidationException::withMessages(['lignes' => 'La liste doit contenir une seule fois chaque ligne existante.']);
+                }
+                $newTotal = 0;
+                foreach ($data['lignes'] as $lineData) {
+                    $line = $existingLines->get((int) $lineData['id']);
+                    if (! $line) {
+                        throw ValidationException::withMessages(['lignes' => 'Une ligne ne correspond pas à cette commande.']);
+                    }
+                    $line->description = $lineData['description'];
+                    $line->quantite_kg = $lineData['quantite_kg'];
+                    $line->prix_unitaire_mga = $lineData['prix_unitaire_mga'];
+                    $line->total_mga = round((float) $lineData['quantite_kg'] * (float) $lineData['prix_unitaire_mga'], 2);
+                    $line->save();
+                    $newTotal += (float) $line->total_mga;
+                }
+                $invoice->total_mga = round($newTotal, 2);
+                $invoice->save();
+                foreach ($lockedOrder->lignes()->whereNotNull('recolte_id')->with('recolte.lotPoisson.campagne')->get() as $harvestLine) {
+                    $campaignId = optional(optional(optional($harvestLine->recolte)->lotPoisson)->campagne)->id;
+                    OperationFinanciere::where('reference', 'RECOLTE-'.$harvestLine->recolte_id)
+                        ->where('facture_id', $invoice->id)->where('type_operation', 'valorisation_facturee')
+                        ->update(['montant' => $harvestLine->total_mga, 'campagne_id' => $campaignId]);
+                }
+            }
+
+            $lockedOrder->statut = $data['statut'];
+            $lockedOrder->save();
+            $delivery = $lockedOrder->livraison()->firstOrCreate([], ['statut' => 'preparation']);
+            $delivery->fill([
+                'utilisateur_id' => $request->user()->id,
+                'statut' => $data['statut'] === 'livree' ? 'livree' : ($data['statut'] === 'annulee' ? 'annulee' : ($data['statut'] === 'prete' ? 'prete' : 'preparation')),
+                'transporteur' => $data['transporteur'] ?? $delivery->transporteur,
+                'reference_suivi' => $data['reference_suivi'] ?? $delivery->reference_suivi,
+                'date_livraison_prevue' => $data['date_livraison_prevue'] ?? $delivery->date_livraison_prevue,
+                'date_livraison_reelle' => $data['statut'] === 'livree' ? now() : $delivery->date_livraison_reelle,
+            ])->save();
+
+            if ($data['statut'] === 'annulee' && $invoice) {
                 $invoice->statut = 'annulee';
                 $invoice->save();
-                foreach ($commande->lignes()->whereNotNull('recolte_id')->get() as $line) {
-                    $harvestIncome = OperationFinanciere::where('reference', 'RECOLTE-'.$line->recolte_id)
-                        ->where('facture_id', $invoice->id)->where('type_operation', 'valorisation_facturee')->first();
-                    if ($harvestIncome) {
-                        $harvestIncome->facture_id = null;
-                        $harvestIncome->type_operation = 'recette';
-                        $harvestIncome->observations = trim(($harvestIncome->observations ? $harvestIncome->observations.' ' : '').'Commande annulée; valorisation initiale rétablie.');
-                        $harvestIncome->save();
-                    }
+                $valuations = OperationFinanciere::where('facture_id', $invoice->id)->where('type_operation', 'valorisation_facturee')->get();
+                foreach ($valuations as $valuation) {
+                    $valuation->facture_id = null;
+                    $valuation->type_operation = 'recette';
+                    $valuation->observations = trim(($valuation->observations ? $valuation->observations.' ' : '').'Commande annulée; valorisation rétablie en recette non facturée.');
+                    $valuation->save();
                 }
             }
         });
-        return back()->with('success', 'Commande et livraison mises à jour.');
+        return back()->with('success', 'Commande, lignes éventuelles et livraison mises à jour.');
     }
 
     public function storePayment(Request $request, Facture $facture)

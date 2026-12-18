@@ -155,24 +155,29 @@ class StockService
     {
         Cache::forget('aquapi:dashboard:'.$intrant->exploitation_id);
         $fresh = $intrant->fresh();
-        if ($critical) {
-            event(new StockCritical($fresh));
+        $recipientIds = User::where('exploitation_id', $fresh->exploitation_id)->pluck('id');
+        $query = DatabaseNotification::query()->where('type', StockCriticalNotification::class)
+            ->where('notifiable_type', User::class)->whereIn('notifiable_id', $recipientIds);
+        if (! $fresh->isAtOrBelowMinimum()) {
+            $query->get()->filter(function (DatabaseNotification $notification) use ($fresh) {
+                return (int) data_get($notification->data, 'intrant_id') === (int) $fresh->id
+                    && empty(data_get($notification->data, 'resolved_at'));
+            })->each(function (DatabaseNotification $notification) {
+                $data = $notification->data;
+                $data['resolved_at'] = now()->toIso8601String();
+                $notification->data = $data;
+                $notification->read_at = $notification->read_at ?: now();
+                $notification->save();
+            });
             return;
         }
-        if (! $fresh->isAtOrBelowMinimum()) {
-            $recipientIds = User::where('exploitation_id', $fresh->exploitation_id)->pluck('id');
-            DatabaseNotification::query()->where('type', StockCriticalNotification::class)
-                ->where('notifiable_type', User::class)->whereIn('notifiable_id', $recipientIds)->get()
-                ->filter(function (DatabaseNotification $notification) use ($fresh) {
-                    return (int) data_get($notification->data, 'intrant_id') === (int) $fresh->id
-                        && empty(data_get($notification->data, 'resolved_at'));
-                })->each(function (DatabaseNotification $notification) {
-                    $data = $notification->data;
-                    $data['resolved_at'] = now()->toIso8601String();
-                    $notification->data = $data;
-                    $notification->read_at = $notification->read_at ?: now();
-                    $notification->save();
-                });
+
+        $existing = $query->get()->first(function (DatabaseNotification $notification) use ($fresh) {
+            return (int) data_get($notification->data, 'intrant_id') === (int) $fresh->id
+                && empty(data_get($notification->data, 'resolved_at'));
+        });
+        if (! $existing) {
+            event(new StockCritical($fresh));
         }
     }
 }

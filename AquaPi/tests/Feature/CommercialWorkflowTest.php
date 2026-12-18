@@ -93,13 +93,35 @@ class CommercialWorkflowTest extends TestCase
             'idempotency_key' => (string) Str::uuid(), 'montant_mga' => 25000, 'mode' => 'mobile_money', 'date_paiement' => now()->toDateString(),
         ])->assertRedirect();
         $this->assertEquals(25000, OperationFinanciere::where('facture_id', $invoice->id)->where('type_operation', 'recette')->sum('montant'));
-        $this->assertEquals(25000, app(DashboardService::class)->forExploitation($farm)['income']);
+        $dashboard = app(DashboardService::class)->forExploitation($farm);
+        $this->assertEquals(25000, $dashboard['income']);
+        $this->assertEquals(156000, $dashboard['billed_value']);
         $metrics = app(CampaignPerformanceService::class)->forCampaign($campaign);
         $this->assertEquals(25000, $metrics['income']);
+        $this->assertEquals(156000, $metrics['billed_value']);
 
         $this->post(route('operations.commercial.orders.update', $invoice->commande), [
             '_method' => 'PATCH', 'statut' => 'annulee',
         ])->assertSessionHasErrors('statut');
+    }
+
+    public function test_order_lines_can_be_edited_before_payment_and_invoice_total_stays_in_sync()
+    {
+        [$owner, $client, $harvest] = $this->commercialContext();
+        $this->actingAs($owner)->post(route('operations.commercial.orders.store'), [
+            'client_id' => $client->id, 'date_commande' => now()->toDateString(), 'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'lignes' => [['recolte_id' => $harvest->id, 'quantite_kg' => 4, 'prix_unitaire_mga' => 3200]],
+        ])->assertRedirect();
+        $order = Commande::where('exploitation_id', $owner->exploitation_id)->latest('id')->firstOrFail();
+        $line = $order->lignes()->firstOrFail();
+        $this->actingAs($owner)->patch(route('operations.commercial.orders.update', $order), [
+            'statut' => 'en_preparation',
+            'lignes' => [['id' => $line->id, 'description' => 'Tilapia premium', 'quantite_kg' => 5.5, 'prix_unitaire_mga' => 4000]],
+        ])->assertRedirect();
+        $line->refresh();
+        $this->assertEquals(22000, $line->total_mga);
+        $this->assertEquals(22000, $order->facture()->firstOrFail()->fresh()->total_mga);
+        $this->assertDatabaseHas('operations_financieres', ['reference' => 'RECOLTE-'.$harvest->id, 'facture_id' => $order->facture()->firstOrFail()->id, 'type_operation' => 'valorisation_facturee', 'montant' => 22000]);
     }
 
     public function test_order_and_invoice_routes_enforce_tenant_boundaries()

@@ -36,6 +36,9 @@ class CampagneService
 
     public function update(User $user, Campagne $campaign, array $data)
     {
+        if ((int) $campaign->bassin->exploitation_id !== (int) $user->exploitation_id) {
+            abort(404);
+        }
         if ($campaign->lotPoisson()->exists()
             && ((int) $campaign->bassin_id !== (int) $data['bassin_id'] || (int) $campaign->espece_id !== (int) $data['espece_id'])) {
             throw ValidationException::withMessages([
@@ -44,12 +47,13 @@ class CampagneService
         }
 
         $currentBasin = $campaign->bassin_id;
+        $previousStatus = $campaign->statut;
         $newBasin = Bassin::whereKey($data['bassin_id'])
             ->where('exploitation_id', $user->exploitation_id)->firstOrFail();
         $basinIds = array_values(array_unique([$currentBasin, $newBasin->id]));
         sort($basinIds);
 
-        return DB::transaction(function () use ($user, $campaign, $data, $basinIds, $newBasin) {
+        return DB::transaction(function () use ($user, $campaign, $data, $basinIds, $newBasin, $currentBasin, $previousStatus) {
             $lockedBasins = [];
             foreach ($basinIds as $basinId) {
                 $lockedBasins[$basinId] = Bassin::whereKey($basinId)->lockForUpdate()->firstOrFail();
@@ -66,12 +70,12 @@ class CampagneService
                 $targetBasin->statut = 'occupe';
                 $targetBasin->save();
             }
-            if ($currentBasin !== $newBasin->id || $data['statut'] !== 'en_cours') {
-                $previousBasin = $lockedBasins[$currentBasin];
+            if ($currentBasin !== $newBasin->id || ($previousStatus === 'en_cours' && $data['statut'] !== 'en_cours')) {
+                $previousBasinModel = $lockedBasins[$currentBasin];
                 $anotherActive = Campagne::where('bassin_id', $currentBasin)->where('statut', 'en_cours')->exists();
-                if (! $anotherActive && $previousBasin->statut === 'occupe') {
-                    $previousBasin->statut = 'disponible';
-                    $previousBasin->save();
+                if (! $anotherActive && $previousBasinModel->statut === 'occupe') {
+                    $previousBasinModel->statut = 'disponible';
+                    $previousBasinModel->save();
                 }
             }
             Cache::forget('aquapi:dashboard:'.$user->exploitation_id);

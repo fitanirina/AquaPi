@@ -21,7 +21,7 @@
     <section class="panel finance-panel">
         <div class="panel-heading"><div><span class="eyebrow">SUIVI FINANCIER</span><h2>Équilibre de l’exploitation</h2></div><a class="text-link" href="{{ route('operations.finances') }}">Voir les opérations <span>→</span></a></div>
         <div class="finance-summary">
-            <div><span class="finance-label">Recettes</span><strong class="income-text">{{ number_format($stats['income'], 0, ',', ' ') }} <small>MGA</small></strong></div>
+            <div><span class="finance-label">Recettes encaissées</span><strong class="income-text">{{ number_format($stats['income'], 0, ',', ' ') }} <small>MGA</small></strong>@if(($stats['billed_value'] ?? 0) > 0)<small class="finance-note">Valeur facturée non encaissée : {{ number_format($stats['billed_value'], 0, ',', ' ') }} MGA</small>@endif</div>
             <div><span class="finance-label">Dépenses</span><strong class="expense-text">{{ number_format($stats['expenses'], 0, ',', ' ') }} <small>MGA</small></strong></div>
             <div class="margin-box"><span class="finance-label">Marge simplifiée</span><strong>{{ number_format($stats['margin'], 0, ',', ' ') }} <small>MGA</small></strong></div>
         </div>

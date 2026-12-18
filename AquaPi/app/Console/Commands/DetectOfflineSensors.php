@@ -48,7 +48,7 @@ class DetectOfflineSensors extends Command
                         'exploitation_id' => $lockedBasin->exploitation_id,
                         'bassin_id' => $lockedBasin->id,
                         'type_alerte' => 'capteur_hors_ligne',
-                        'parametre' => (string) $sensor->id,
+                        'parametre' => (string) $lockedSensor->id,
                         'gravite' => 'avertissement',
                         'message' => 'Le capteur '.$sensor->identifiant.' ne communique plus.',
                         'statut' => 'active',

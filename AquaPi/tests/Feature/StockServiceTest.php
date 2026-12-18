@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Exploitation;
 use App\Models\Intrant;
 use App\Models\User;
+use App\Notifications\StockCriticalNotification;
 use App\Services\DashboardService;
 use App\Services\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +49,26 @@ class StockServiceTest extends TestCase
         $this->assertSame('epuise', $empty->stockState());
         $this->assertTrue($atThreshold->isAtOrBelowMinimum());
         $this->assertTrue($empty->isExhausted());
+    }
+
+    public function test_critical_stock_alerts_are_deduplicated_and_resolved_notifications_remain_in_history()
+    {
+        $farm = Exploitation::factory()->create();
+        $user = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+        $intrant = Intrant::create(['exploitation_id' => $farm->id, 'nom' => 'Granulés seuil', 'categorie' => 'aliment', 'unite' => 'kg', 'quantite_stock' => 4, 'stock_minimum' => 2, 'actif' => true]);
+        $service = app(StockService::class);
+
+        $service->consume($intrant, $user, 2);
+        $this->assertSame(1, $user->notifications()->where('type', StockCriticalNotification::class)->count());
+        $service->consume($intrant->fresh(), $user, 0.5);
+        $this->assertSame(1, $user->notifications()->where('type', StockCriticalNotification::class)->count());
+
+        $service->receive($intrant->fresh(), $user, 3, 'Réapprovisionnement');
+        $notification = $user->notifications()->firstOrFail();
+        $this->assertNotNull($notification->read_at);
+        $this->assertNotEmpty($notification->data['resolved_at']);
+        $service->consume($intrant->fresh(), $user, 3);
+        $this->assertSame(2, $user->notifications()->where('type', StockCriticalNotification::class)->count());
     }
 
     public function test_consumption_creates_a_movement_and_updates_the_balance()

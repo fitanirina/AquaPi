@@ -46,6 +46,7 @@ class CampaignPerformanceService
         })->sum('quantite');
         $expenses = (float) $campaign->operationsFinancieres->where('type_operation', 'depense')->sum('montant');
         $income = (float) $campaign->operationsFinancieres->where('type_operation', 'recette')->sum('montant');
+        $billedValue = (float) $campaign->operationsFinancieres->where('type_operation', 'valorisation_facturee')->sum('montant');
         $goal = $campaign->objectif_production_kg !== null ? (float) $campaign->objectif_production_kg : null;
 
         return [
@@ -58,6 +59,7 @@ class CampaignPerformanceService
             'harvested_kg' => round($harvestedKg, 2),
             'feed_kg' => round((float) $feedKg, 3),
             'income' => $income,
+            'billed_value' => $billedValue,
             'expenses' => $expenses,
             'margin' => $income - $expenses,
             'production_goal_kg' => $goal,

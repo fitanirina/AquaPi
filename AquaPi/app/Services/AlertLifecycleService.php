@@ -28,12 +28,14 @@ class AlertLifecycleService
                 $locked->commentaire_resolution = $comment;
             }
             $locked->save();
+            Cache::forget('aquapi:dashboard:'.$locked->exploitation_id);
 
             $recipientIds = User::where('exploitation_id', $locked->exploitation_id)->pluck('id');
             DatabaseNotification::query()
                 ->where('type', WaterAlertNotification::class)
                 ->where('notifiable_type', User::class)
                 ->whereIn('notifiable_id', $recipientIds)
+                ->where('data->alerte_id', (string) $locked->id)
                 ->get()
                 ->filter(function (DatabaseNotification $notification) use ($locked) {
                     return (int) data_get($notification->data, 'alerte_id') === (int) $locked->id;
@@ -46,8 +48,6 @@ class AlertLifecycleService
                     $notification->read_at = $notification->read_at ?: now();
                     $notification->save();
                 });
-
-            Cache::forget('aquapi:dashboard:'.$locked->exploitation_id);
 
             return $locked;
         });
