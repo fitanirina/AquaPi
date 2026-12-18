@@ -41,13 +41,12 @@
         @endif
         <div class="sidebar-bottom">
             <div class="sidebar-help"><span class="help-dot"></span><div><strong>Suivi connecté</strong><small>Vos données sont isolées</small></div></div>
-            <form method="POST" action="{{ route('logout') }}">@csrf<button class="logout-link" type="submit">↪ &nbsp;Se déconnecter</button></form>
         </div>
     </aside>
     <main class="main-area">
         <header class="topbar">
             <div class="breadcrumb"><span>AquaPi</span><b>/</b><strong>@yield('title', 'Tableau de bord')</strong></div>
-            <div class="user-chip"><span class="avatar">{{ strtoupper(substr(auth()->user()->first_name ?: auth()->user()->name, 0, 1)) }}</span><span><strong>{{ auth()->user()->first_name }} {{ auth()->user()->name }}</strong><small>{{ ucfirst(auth()->user()->role) }}</small></span></div>
+            <div class="topbar-actions"><div class="user-chip"><span class="avatar">{{ strtoupper(substr(auth()->user()->first_name ?: auth()->user()->name, 0, 1)) }}</span><span><strong>{{ auth()->user()->first_name }} {{ auth()->user()->name }}</strong><small>{{ ucfirst(auth()->user()->role) }}</small></span></div><form method="POST" action="{{ route('logout') }}">@csrf<button class="topbar-logout" type="submit"><span aria-hidden="true">↪</span><span>Se déconnecter</span></button></form></div>
         </header>
         <section class="page-content">
             @if (session('status')) <div class="flash-success">{{ session('status') }}</div> @endif
