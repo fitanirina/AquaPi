@@ -49,7 +49,7 @@ php artisan serve
 php artisan queue:work
 ```
 
-Ouvrir `http://127.0.0.1:8000`.
+Ouvrir `http://127.0.0.1:8000`. Pour démarrer sans VS Code, double-cliquer sur [`lancement.bat`](lancement.bat) à la racine de `AquaPi`; le script vérifie PHP/Composer, prépare les migrations et données de démonstration en local, puis ouvre deux fenêtres séparées pour le serveur et le worker. MySQL/MariaDB doit être démarré et la base `aquapi` doit déjà exister.
 
 Si une erreur `Illuminate\Database\QueryException` apparaît au moment de la connexion, ne relancez pas le serveur en boucle : vérifiez d’abord que `.env` pointe vers la base `aquapi` attendue, puis exécutez `php artisan config:clear` et `php artisan migrate:status`. Si des migrations sont `Pending`, lancez `php artisan migrate`, puis `php artisan db:seed` pour créer les comptes de démonstration. Les migrations ajoutent notamment `users.status`, utilisé pour refuser les comptes désactivés. Ne lancez pas `migrate:fresh` sur une base contenant des données à conserver.
 
