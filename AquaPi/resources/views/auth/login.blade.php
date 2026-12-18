@@ -19,6 +19,7 @@
             <span class="eyebrow">BON RETOUR</span>
             <h2>Connexion</h2>
             <p class="muted">Accédez à votre espace d’exploitation.</p>
+            @if (session('database_setup_required'))<div class="form-errors" role="alert"><strong>Connexion à la base de données à vérifier</strong><p>Une ancienne session ne peut pas être relue. Vérifiez MySQL et les paramètres DB_* du fichier .env, puis lancez les migrations depuis le dossier AquaPi avec <code>php artisan migrate --force</code>. Ne lancez pas migrate:fresh sur une base contenant des données.</p></div>@endif
             @if (session('status'))<div class="flash-success">{{ session('status') }}</div>@endif
             @if ($errors->any())
                 <div class="form-errors"><strong>Connexion impossible</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>

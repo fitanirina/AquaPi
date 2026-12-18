@@ -14,6 +14,17 @@ AquaPi est une application Laravel de gestion d'une exploitation piscicole à Ma
 
 ## Installation locale sous Windows / WampServer
 
+### Dépannage de `Illuminate\\Database\\QueryException` à `/login`
+
+Le middleware de connexion efface maintenant une identité de session périmée afin de laisser la page de connexion accessible et affiche une procédure de réparation, plutôt qu'une page d'exception. Pour rétablir l'authentification, démarrer MySQL/MariaDB, vérifier `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD` dans `AquaPi/.env`, confirmer que la base `aquapi` existe, puis depuis `AquaPi` lancer :
+
+```powershell
+php artisan config:clear
+php artisan migrate --force
+```
+
+Cette commande applique uniquement les migrations en attente et préserve les données existantes. Ne pas lancer `php artisan migrate:fresh`. Ensuite, fermer et relancer le serveur Laravel et supprimer les cookies du site `127.0.0.1` si une ancienne session persiste. Si l'erreur continue, consulter `storage/logs/laravel.log` : le message SQL précis y identifie la connexion ou table manquante.
+
 Depuis la racine du dépôt, ouvrir le dossier Laravel `AquaPi` dans VS Code puis, dans PowerShell :
 
 ```powershell

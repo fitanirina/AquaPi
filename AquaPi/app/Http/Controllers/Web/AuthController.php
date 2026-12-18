@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -22,7 +24,19 @@ class AuthController extends Controller
         ]);
 
         $credentials['status'] = 'active';
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        try {
+            $authenticated = Auth::attempt($credentials, $request->boolean('remember'));
+        } catch (QueryException $exception) {
+            Log::error('Login failed because the AquaPi database could not serve the user lookup.', [
+                'exception' => get_class($exception),
+            ]);
+
+            throw ValidationException::withMessages([
+                'email' => 'La base AquaPi est inaccessible ou son schéma n’est pas à jour. Vérifiez MySQL et les paramètres DB_* de .env, puis lancez php artisan migrate --force. Vos données ne sont pas supprimées par cette commande.',
+            ]);
+        }
+
+        if (! $authenticated) {
             throw ValidationException::withMessages([
                 'email' => 'Identifiants invalides ou compte désactivé.',
             ]);
