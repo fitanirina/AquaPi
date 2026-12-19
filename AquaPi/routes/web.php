@@ -49,6 +49,7 @@ Route::middleware(['auth', 'audit.activity'])->group(function () {
     Route::get('/notifications', [NotificationCenterController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/lire-toutes', [NotificationCenterController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifications/{notification}/lire', [NotificationCenterController::class, 'markRead'])->name('notifications.read');
+    Route::get('/journal/export.csv', [AuditLogController::class, 'export'])->name('audit.export');
     Route::get('/journal', [AuditLogController::class, 'index'])->name('audit.index');
 
     Route::prefix('plateforme')->name('platform.')->middleware('platform.admin')->group(function () {
