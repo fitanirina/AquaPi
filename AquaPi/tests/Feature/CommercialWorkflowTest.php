@@ -95,10 +95,13 @@ class CommercialWorkflowTest extends TestCase
         $this->assertEquals(25000, OperationFinanciere::where('facture_id', $invoice->id)->where('type_operation', 'recette')->sum('montant'));
         $dashboard = app(DashboardService::class)->forExploitation($farm);
         $this->assertEquals(25000, $dashboard['income']);
-        $this->assertEquals(156000, $dashboard['billed_value']);
+        // Dashboard billed value keeps the original harvest valuation (50,000 MGA),
+        // while the invoice total (60,000 MGA) and cash received (25,000 MGA) remain separate.
+        $this->assertEquals(50000, $dashboard['billed_value']);
+        $this->assertEquals(60000, $invoice->total_mga);
         $metrics = app(CampaignPerformanceService::class)->forCampaign($campaign);
         $this->assertEquals(25000, $metrics['income']);
-        $this->assertEquals(156000, $metrics['billed_value']);
+        $this->assertEquals(50000, $metrics['billed_value']);
 
         $this->post(route('operations.commercial.orders.update', $invoice->commande), [
             '_method' => 'PATCH', 'statut' => 'annulee',
