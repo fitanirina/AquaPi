@@ -100,6 +100,27 @@ class WaterQualityAdministrationTest extends TestCase
         $this->assertDatabaseHas('capteurs', ['bassin_id' => $basin->id, 'identifiant' => 'CAP-WEB-01', 'statut' => 'actif']);
     }
 
+    public function test_technician_sees_sensor_state_read_only_and_cannot_submit_management_action()
+    {
+        $farm = Exploitation::factory()->create();
+        $technician = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'technicien']);
+        $basin = Bassin::create(['exploitation_id' => $farm->id, 'nom' => 'B-TECH', 'type' => 'etang', 'statut' => 'occupe']);
+        $sensor = Capteur::create([
+            'bassin_id' => $basin->id, 'identifiant' => 'TECH-READ-01',
+            'type_capteur' => 'temperature', 'mode' => 'manuel', 'statut' => 'actif',
+        ]);
+
+        $this->actingAs($technician)->get(route('operations.water.sensors'))
+            ->assertOk()
+            ->assertSee('Actif')
+            ->assertSee('Modification réservée au responsable.')
+            ->assertDontSee(route('operations.water.sensors.update', $sensor));
+
+        $this->actingAs($technician)->patch(route('operations.water.sensors.update', $sensor), ['statut' => 'maintenance'])
+            ->assertForbidden();
+        $this->assertDatabaseHas('capteurs', ['id' => $sensor->id, 'statut' => 'actif']);
+    }
+
     public function test_responsable_can_record_a_measurement_and_trigger_a_water_alert()
     {
         $farm = Exploitation::factory()->create();
