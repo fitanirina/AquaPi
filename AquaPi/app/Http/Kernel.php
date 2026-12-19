@@ -63,5 +63,10 @@ class Kernel extends HttpKernel
         'signed' => \Illuminate\Routing\Middleware\ValidateSignature::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
+        'role' => \App\Http\Middleware\EnsureUserHasRole::class,
+        'active.exploitation' => \App\Http\Middleware\EnsureActiveExploitation::class,
+        'sensor.hmac' => \App\Http\Middleware\AuthenticateSensorHmac::class,
+        'platform.admin' => \App\Http\Middleware\EnsurePlatformAdministrator::class,
+        'audit.activity' => \App\Http\Middleware\AuditUserActions::class,
     ];
 }

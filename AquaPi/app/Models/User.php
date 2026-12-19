@@ -18,9 +18,13 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $fillable = [
+        'exploitation_id',
         'name',
+        'first_name',
         'email',
         'password',
+        'role',
+        'status',
     ];
 
     /**
@@ -41,4 +45,29 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+    public function exploitation()
+    {
+        return $this->belongsTo(Exploitation::class);
+    }
+
+    public function activites()
+    {
+        return $this->hasMany(Activite::class, 'utilisateur_id');
+    }
+
+    public function mouvementsStock()
+    {
+        return $this->hasMany(MouvementStock::class, 'utilisateur_id');
+    }
+
+    public function recoltes()
+    {
+        return $this->hasMany(Recolte::class, 'utilisateur_id');
+    }
+
+    public function operationsFinancieres()
+    {
+        return $this->hasMany(OperationFinanciere::class, 'utilisateur_id');
+    }
 }
