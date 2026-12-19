@@ -98,7 +98,11 @@ class DashboardService
                 $recommendations[] = 'Aucun risque prioritaire n’est identifié dans les données enregistrées. Cela ne garantit pas l’absence de problème sur le terrain.';
             }
 
+            $basinOverview = Bassin::where('exploitation_id', $exploitation->id)
+                ->orderBy('nom')->get(['id', 'nom', 'statut', 'map_x', 'map_y']);
+
             return [
+                'basin_overview' => $basinOverview,
                 'basin_count' => $basinCount,
                 'occupied_basin_count' => $occupiedBasinCount,
                 'available_basin_count' => $availableBasinCount,

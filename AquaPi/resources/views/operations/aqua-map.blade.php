@@ -15,7 +15,7 @@
             <div class="map-zoom-controls" aria-label="Zoom de la carte"><button id="map-zoom-out" type="button" aria-label="Dézoomer">−</button><span id="map-zoom-label">100 %</span><button id="map-zoom-in" type="button" aria-label="Zoomer">+</button><button id="map-fit" type="button" aria-label="Réinitialiser le cadrage">Cadrer</button></div>
         </div>
         <div class="map-canvas-wrap" id="map-canvas-wrap"><svg id="aquamap-svg" viewBox="0 0 1200 {{ $canvasHeight }}" role="img" aria-label="Plan interactif des bassins de l’exploitation" tabindex="0">
-            <defs><pattern id="map-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M 32 0 L 0 0 0 32" fill="none" stroke="#dce7e3" stroke-width="1"/></pattern></defs>
+            <defs><pattern id="map-grid" width="180" height="150" patternUnits="userSpaceOnUse"><path d="M-28 42 C4 5 44 12 58 38 S94 70 117 43 S164 12 199 28 M-30 57 C9 20 42 27 53 51 S91 85 119 58 S166 28 201 44 M-24 119 C7 88 40 88 59 109 S95 143 126 117 S167 88 201 104 M-24 134 C9 103 43 104 62 124 S98 158 129 132 S170 103 203 119" fill="none" stroke="#a9c9b8" stroke-width="1.15" opacity=".52"/></pattern></defs>
             <rect class="map-ground" x="0" y="0" width="1200" height="{{ $canvasHeight }}" fill="url(#map-grid)"/>
             <g id="pond-layer"></g>
         </svg><div id="map-empty" class="map-empty" {{ count($ponds) ? 'hidden' : '' }}><span>◈</span><strong>Votre plan commence ici</strong><p>Ajoutez un bassin pour le positionner sur AquaMap.</p>@if($canManage)<a class="button button-primary" href="{{ route('operations.bassins.create') }}">Créer un bassin</a>@endif</div></div>

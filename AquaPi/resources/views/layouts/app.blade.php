@@ -11,6 +11,7 @@
 @auth
 @php($platformAdmin = auth()->user()->role === 'admin' && auth()->user()->exploitation_id === null)
 <div class="app-shell">
+    <a class="skip-to-content" href="#main-content">Aller au contenu principal</a>
     <aside class="sidebar">
         <a class="brand" href="{{ $platformAdmin ? route('platform.dashboard') : route('dashboard') }}"><span class="brand-mark">A</span><span>Aqua<span class="brand-light">Pi</span><small>GESTION PISCICOLE</small></span></a>
         @if ($platformAdmin)
@@ -32,11 +33,11 @@
         @endif
         <div class="sidebar-bottom"><div class="sidebar-help"><span class="help-dot"></span><div><strong>{{ $platformAdmin ? 'Plateforme AquaPi' : (optional(auth()->user()->exploitation)->nom ?: 'Compte sans exploitation') }}</strong><small>{{ $platformAdmin ? 'Administration générale' : 'Données isolées · MGA' }}</small></div></div></div>
     </aside>
-    <main class="main-area">
+    <main class="main-area" id="main-content" tabindex="-1">
         <header class="topbar">
             <div class="breadcrumb"><span>AquaPi</span><b>/</b><strong>@yield('title', 'Tableau de bord')</strong></div>
             <div class="topbar-actions">
-                @unless ($platformAdmin)<form class="global-search" method="GET" action="{{ route('operations.search') }}"><label class="sr-only" for="global-q">Recherche globale</label><span aria-hidden="true">⌕</span><input id="global-q" name="q" type="search" minlength="2" value="{{ request('q') }}" placeholder="Rechercher dans l’exploitation…"><kbd>Entrée</kbd></form>@endunless
+                @unless ($platformAdmin)<form class="global-search" method="GET" action="{{ route('operations.search') }}"><label class="sr-only" for="global-q">Recherche globale</label><span aria-hidden="true">⌕</span><input id="global-q" name="q" type="search" minlength="2" value="{{ request('q') }}" placeholder="Rechercher dans l’exploitation…" aria-keyshortcuts="/ Control+K Meta+K"><kbd title="Raccourci : /">/</kbd></form>@endunless
                 <a class="notification-shortcut" href="{{ route('notifications.index') }}" aria-label="Notifications">♧@php($unreadCount = auth()->user()->unreadNotifications()->count())@if ($unreadCount)<span>{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif</a>
                 <a class="user-chip user-chip-link" href="{{ route('profile.edit') }}"><span class="avatar">{{ strtoupper(substr(auth()->user()->first_name ?: auth()->user()->name, 0, 1)) }}</span><span><strong>{{ trim((auth()->user()->first_name ?: '').' '.auth()->user()->name) }}</strong><small>{{ ucfirst(auth()->user()->role) }} · Profil</small></span></a>
                 <form method="POST" action="{{ route('logout') }}">@csrf<button class="topbar-logout" type="submit"><span aria-hidden="true">↪</span><span>Quitter</span></button></form>
@@ -52,5 +53,22 @@
     @yield('guest-content')
     @yield('content')
 @endauth
+<script>
+(function () {
+    var search = document.getElementById('global-q');
+    document.addEventListener('keydown', function (event) {
+        var target = event.target;
+        var typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+        if ((event.key === 'k' && (event.ctrlKey || event.metaKey)) || (event.key === '/' && !typing && !event.altKey && !event.ctrlKey && !event.metaKey)) {
+            if (!search) return;
+            event.preventDefault();
+            search.focus();
+            search.select();
+        } else if (event.key === 'Escape' && search && document.activeElement === search) {
+            search.blur();
+        }
+    });
+})();
+</script>
 </body>
 </html>

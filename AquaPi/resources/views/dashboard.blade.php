@@ -8,6 +8,22 @@
     <span class="status-pill status-live"><i></i> Exploitation active</span>
 </div>
 
+<section class="field-brief" aria-label="Carnet de bord du jour">
+    <div class="field-brief-copy"><span class="eyebrow">CARNET DE BORD · {{ now()->format('d.m') }}</span><h2>{{ $stats['active_alerts'] > 0 ? 'Un point d’attention sur le terrain' : 'Le site est prêt pour sa tournée' }}</h2><p>{{ $stats['recommendations'][0] }}</p></div>
+    <a class="field-brief-link" href="{{ route('operations.aquamap') }}">Ouvrir la carte complète <span>↗</span></a>
+</section>
+
+<section class="pond-atlas panel" aria-labelledby="pond-atlas-title">
+    <div class="panel-heading"><div><span class="eyebrow">ATLAS DU SITE</span><h2 id="pond-atlas-title">Vos bassins, d’un regard</h2></div><div class="pond-atlas-legend"><span><i class="occupied"></i>En production</span><span><i class="available"></i>Disponible</span><span><i class="maintenance"></i>Maintenance</span></div></div>
+    @if($stats['basin_overview']->isEmpty())<div class="pond-atlas-empty">Aucun bassin n’est encore cartographié. <a href="{{ route('operations.bassins.create') }}">Créer le premier bassin →</a></div>@else
+    <div class="pond-atlas-grid">
+        @foreach($stats['basin_overview'] as $pond)
+            @php($pondState = $pond->statut === 'maintenance' ? 'maintenance' : ($pond->statut === 'occupe' ? 'occupied' : 'available'))
+            <a class="pond-atlas-tile {{ $pondState }}" href="{{ route('operations.aquamap') }}"><span class="pond-atlas-water" aria-hidden="true"></span><span class="pond-atlas-name">{{ $pond->nom }}</span><span class="pond-atlas-state">{{ ['occupe' => 'En production', 'disponible' => 'Disponible', 'maintenance' => 'Maintenance'][$pond->statut] ?? ucfirst($pond->statut) }}</span></a>
+        @endforeach
+    </div>@endif
+</section>
+
 <div class="metric-grid">
     <article class="metric-card"><div class="metric-top"><span class="metric-label">Bassins</span><span class="metric-symbol aqua">◉</span></div><strong>{{ $stats['basin_count'] }}</strong><small>{{ $stats['occupied_basin_count'] }} occupé(s) · {{ $stats['available_basin_count'] }} disponible(s) · {{ $stats['maintenance_basin_count'] }} en maintenance</small><div class="mini-track"><span style="width: {{ $stats['basin_count'] ? min(100, round($stats['occupied_basin_count'] / $stats['basin_count'] * 100)) : 0 }}%"></span></div></article>
     <article class="metric-card"><div class="metric-top"><span class="metric-label">Campagnes en cours</span><span class="metric-symbol green">↗</span></div><strong>{{ $stats['active_campaigns'] }}</strong><small>Cycles de production actifs</small><div class="metric-accent green-accent"></div></article>
