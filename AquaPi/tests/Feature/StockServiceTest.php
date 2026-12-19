@@ -44,7 +44,7 @@ class StockServiceTest extends TestCase
 
         $stats = app(DashboardService::class)->forExploitation($farm);
         $this->assertSame(2, $stats['critical_stocks']);
-        $this->assertSame([$empty->id, $atThreshold->id], $stats['critical_stock_items']->pluck('id')->sort()->values()->all());
+        $this->assertEqualsCanonicalizing([$empty->id, $atThreshold->id], $stats['critical_stock_items']->pluck('id')->all());
         $this->assertSame('au_seuil', $atThreshold->stockState());
         $this->assertSame('epuise', $empty->stockState());
         $this->assertTrue($atThreshold->isAtOrBelowMinimum());

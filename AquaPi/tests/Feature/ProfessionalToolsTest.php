@@ -62,7 +62,7 @@ class ProfessionalToolsTest extends TestCase
             'name' => 'Journalisé', 'email' => 'audited@farm.test', 'role' => 'technicien',
             'password' => 'Temporary-Password-2026', 'password_confirmation' => 'Temporary-Password-2026',
         ])->assertRedirect();
-        $this->get(route('audit.index'))->assertOk()->assertSee('operations.users.store')->assertSee($user->email);
+        $this->get(route('audit.index'))->assertOk()->assertSee('Utilisateur d’exploitation créé')->assertSee($user->email);
         $this->assertDatabaseHas('audit_logs', ['user_id' => $user->id, 'exploitation_id' => $farm->id, 'method' => 'POST']);
     }
 }

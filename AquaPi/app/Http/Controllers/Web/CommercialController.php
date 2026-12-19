@@ -289,7 +289,7 @@ class CommercialController extends Controller
                 'libelle' => 'Encaissement facture '.$locked->numero,
                 'montant' => $amount,
                 'date_operation' => \Illuminate\Support\Carbon::parse($data['date_paiement'])->toDateString(),
-                'reference' => $data['reference'] ?: 'PAIEMENT-'.$payment->id,
+                'reference' => ! empty($data['reference']) ? $data['reference'] : 'PAIEMENT-'.$payment->id,
                 'observations' => 'Généré automatiquement depuis le paiement '.$payment->id.' ('.$data['mode'].').',
             ]);
 

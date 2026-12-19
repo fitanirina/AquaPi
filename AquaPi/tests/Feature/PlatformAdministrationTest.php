@@ -40,9 +40,9 @@ class PlatformAdministrationTest extends TestCase
             ->assertRedirect(route('platform.dashboard'));
     }
 
-    public function test_missing_settings_migration_uses_safe_dashboard_defaults()
+    public function test_missing_settings_table_uses_safe_dashboard_default()
     {
-        Schema::shouldReceive('hasTable')->once()->with('platform_settings')->andReturn(false);
+        Schema::dropIfExists('platform_settings');
         $this->assertSame(60, PlatformSetting::valueFor('dashboard_cache_seconds', 60));
     }
 

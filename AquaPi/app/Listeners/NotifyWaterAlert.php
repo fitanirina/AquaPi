@@ -35,7 +35,7 @@ class NotifyWaterAlert
         foreach ($users as $user) {
             $duplicate = DatabaseNotification::query()->where('type', WaterAlertNotification::class)
                 ->where('notifiable_type', User::class)->where('notifiable_id', $user->id)
-                ->where('data->alerte_id', (string) $alert->id)->exists();
+                ->where('data->alerte_id', (int) $alert->id)->exists();
             if (! $duplicate) {
                 $user->notify(new WaterAlertNotification($alert));
             }
