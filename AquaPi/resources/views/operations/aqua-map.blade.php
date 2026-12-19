@@ -53,6 +53,7 @@
     var initialViewBox = svg.viewBox.baseVal;
     var baseBox = {x: initialViewBox.x, y: initialViewBox.y, width: initialViewBox.width, height: initialViewBox.height};
     var selectedId = null;
+    var detailRequestSequence = 0;
     var activeGesture = null;
     var toastTimer = null;
     ponds.forEach(function (pond) { pond.savedX=pond.x; pond.savedY=pond.y; pond.savedWidth=pond.width; pond.savedHeight=pond.height; pond.savedRotation=pond.rotation; pond.savedShape=pond.shape; });
@@ -141,14 +142,15 @@
             var matchTerm = !term || [pond.name, pond.species, pond.campaign, pond.sensor].join(' ').toLocaleLowerCase('fr').indexOf(term) !== -1;
             var matchState = filter.value === 'all' || filter.value === pond.state;
             if (!matchTerm || !matchState) return;
-            var group = svgEl('g', {class:'pond-marker state-'+pond.state+(selectedId === pond.id ? ' is-selected' : ''), transform:pondTransform(pond), tabindex:'0', role:'button', 'aria-label':pond.name+', '+stateName(pond.state), 'data-pond-id':pond.id});
+            var isSelected = Number(selectedId) === Number(pond.id);
+            var group = svgEl('g', {class:'pond-marker state-'+pond.state+(isSelected ? ' is-selected' : ''), transform:pondTransform(pond), tabindex:'0', role:'button', 'aria-label':pond.name+', '+stateName(pond.state), 'aria-pressed':isSelected ? 'true' : 'false', 'data-pond-id':pond.id});
             group.appendChild(svgEl('title', {}, pond.name+' · '+stateName(pond.state)));
             group.appendChild(markerShape(pond));
             group.appendChild(svgEl('text', {x:pond.width/2, y:pond.height/2-3, class:'pond-label', 'text-anchor':'middle'}, pond.name.length > 19 ? pond.name.slice(0,17)+'…' : pond.name));
             group.appendChild(svgEl('text', {x:pond.width/2, y:pond.height/2+17, class:'pond-sub-label', 'text-anchor':'middle'}, layerText(pond)));
             if (pond.alert_count) group.appendChild(svgEl('circle', {cx:pond.width-7, cy:7, r:10, class:'pond-alert-dot'}));
             if (pond.alert_count) group.appendChild(svgEl('text', {x:pond.width-7, y:11, class:'pond-alert-count', 'text-anchor':'middle'}, String(pond.alert_count)));
-            group.addEventListener('click', function () { if (!activeGesture || !activeGesture.moved) selectPond(pond.id); });
+            group.addEventListener('click', function () { if (!canManage) selectPond(pond.id); });
             group.addEventListener('keydown', function (event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectPond(pond.id); } });
             if (canManage) group.addEventListener('pointerdown', function (event) { startMove(event, pond, group); });
             layer.appendChild(group);
@@ -181,10 +183,14 @@
         graph.appendChild(svgEl('polyline',{points:points,class:'map-trend-line'}));wrap.appendChild(graph);return wrap;
     }
     function selectPond(id) {
-        selectedId = Number(id); renderMarkers();
+        selectedId = Number(id);
+        var requestSequence = ++detailRequestSequence;
+        renderMarkers();
         var summary = ponds.find(function (pond) { return Number(pond.id) === selectedId; });
         if (!summary) return;
         inspectorEmpty.hidden = true; inspector.hidden = false;
+        inspector.dataset.pondId = String(summary.id);
+        inspector.setAttribute('aria-busy', 'true');
         inspector.replaceChildren();
         var heading = document.createElement('div'); heading.className = 'inspector-heading';
         var eyebrow = document.createElement('span'); eyebrow.className = 'eyebrow'; eyebrow.textContent = 'BASSIN #'+summary.id;
@@ -215,6 +221,8 @@
         fetch(app.dataset.detailUrl.replace('__BASSIN__', summary.id), {headers:{'Accept':'application/json'}})
             .then(function (response) { if (!response.ok) throw new Error('Lecture impossible'); return response.json(); })
             .then(function (data) {
+                if (requestSequence !== detailRequestSequence || Number(selectedId) !== Number(summary.id)) return;
+                inspector.setAttribute('aria-busy', 'false');
                 loading.remove();
                 var pond = data.pond;
                 inspector.appendChild(sectionTitle('Tendance historique'));
@@ -231,7 +239,11 @@
                 inspector.appendChild(buildList(pond.harvests, 'Aucune récolte enregistrée.', function (li, item) { li.textContent = item.date+' · '+formatNumber(item.weight, 2)+' kg'; }));
                 inspector.appendChild(sectionTitle('Capteurs'));
                 inspector.appendChild(buildList(pond.sensors, 'Aucun capteur associé.', function (li, item) { li.textContent = item.identifier+' · '+item.status; }));
-            }).catch(function () { loading.textContent = 'Historique temporairement indisponible.'; });
+            }).catch(function () {
+                if (requestSequence !== detailRequestSequence || Number(selectedId) !== Number(summary.id)) return;
+                inspector.setAttribute('aria-busy', 'false');
+                loading.textContent = 'Historique temporairement indisponible.';
+            });
         if (canManage) {
             editPanel.hidden = false;
             var form = document.getElementById('map-edit-form');
@@ -280,6 +292,7 @@
         var gesture = activeGesture; activeGesture = null;
         if (gesture.kind === 'pond') {
             gesture.group.classList.remove('is-dragging');
+            selectPond(gesture.id);
             if (gesture.moved) savePond(ponds.find(function (item) { return Number(item.id) === Number(gesture.id); }));
         }
     });
