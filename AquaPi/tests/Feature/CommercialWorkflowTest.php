@@ -124,6 +124,38 @@ class CommercialWorkflowTest extends TestCase
         $this->assertDatabaseHas('operations_financieres', ['reference' => 'RECOLTE-'.$harvest->id, 'facture_id' => $order->facture()->firstOrFail()->id, 'type_operation' => 'valorisation_facturee', 'montant' => 22000]);
     }
 
+    public function test_order_line_update_cannot_over_reserve_a_harvest()
+    {
+        [$owner, $client, $harvest] = $this->commercialContext();
+        $this->actingAs($owner)->post(route('operations.commercial.orders.store'), [
+            'client_id' => $client->id, 'date_commande' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            'lignes' => [['recolte_id' => $harvest->id, 'quantite_kg' => 5, 'prix_unitaire_mga' => 4000]],
+        ])->assertRedirect();
+        $order = Commande::where('exploitation_id', $owner->exploitation_id)->latest('id')->firstOrFail();
+        $line = $order->lignes()->firstOrFail();
+
+        $this->actingAs($owner)->patch(route('operations.commercial.orders.update', $order), [
+            'statut' => 'en_preparation',
+            'lignes' => [['id' => $line->id, 'description' => 'Tilapia', 'quantite_kg' => 10.1, 'prix_unitaire_mga' => 4000]],
+        ])->assertSessionHasErrors('lignes');
+
+        $this->assertEquals(5, $line->fresh()->quantite_kg);
+        $this->assertEquals(20000, $order->facture()->firstOrFail()->fresh()->total_mga);
+    }
+
+    public function test_commercial_page_renders_order_and_invoice_tables()
+    {
+        $farm = Exploitation::factory()->create();
+        $manager = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+
+        $this->actingAs($manager)->get(route('operations.commercial'))
+            ->assertOk()
+            ->assertSee('Commandes')
+            ->assertSee('Factures récentes')
+            ->assertSee('Aucune commande pour cette exploitation.')
+            ->assertSee('Aucune facture enregistrée.');
+    }
+
     public function test_order_and_invoice_routes_enforce_tenant_boundaries()
     {
         $farm = Exploitation::factory()->create();
@@ -145,5 +177,26 @@ class CommercialWorkflowTest extends TestCase
         $this->post(route('operations.commercial.payments.store', $foreignInvoice), [
             'montant_mga' => 100, 'mode' => 'especes', 'date_paiement' => '2026-12-17',
         ])->assertNotFound();
+    }
+
+    private function commercialContext()
+    {
+        $farm = Exploitation::factory()->create();
+        $owner = User::factory()->create(['exploitation_id' => $farm->id, 'role' => 'responsable']);
+        $client = Client::create(['exploitation_id' => $farm->id, 'nom' => 'Client de test']);
+        $basin = Bassin::create(['exploitation_id' => $farm->id, 'nom' => 'Bassin commercial test', 'type' => 'etang', 'statut' => 'occupe']);
+        $species = Espece::create(['nom' => 'Tilapia commercial test', 'actif' => true]);
+        $campaign = Campagne::create([
+            'bassin_id' => $basin->id, 'espece_id' => $species->id, 'nom' => 'Campagne commerciale test',
+            'date_debut' => now()->subDays(20)->toDateString(), 'statut' => 'en_cours',
+        ]);
+        $lot = LotPoisson::create([
+            'campagne_id' => $campaign->id, 'date_empoissonnement' => now()->subDays(20)->toDateString(),
+            'quantite_initiale' => 100, 'quantite_actuelle' => 100,
+            'poids_moyen_initial_g' => 100, 'poids_moyen_actuel_g' => 250, 'statut' => 'en_elevage',
+        ]);
+        $harvest = app(HarvestService::class)->record($lot, $owner, 10, 10, 100000);
+
+        return [$owner, $client, $harvest];
     }
 }

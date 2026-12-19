@@ -169,11 +169,36 @@ class CommercialController extends Controller
                     throw ValidationException::withMessages(['lignes' => 'La liste doit contenir une seule fois chaque ligne existante.']);
                 }
                 $newTotal = 0;
+                $submittedLines = [];
+                $reservedByHarvest = [];
                 foreach ($data['lignes'] as $lineData) {
                     $line = $existingLines->get((int) $lineData['id']);
                     if (! $line) {
                         throw ValidationException::withMessages(['lignes' => 'Une ligne ne correspond pas à cette commande.']);
                     }
+                    $submittedLines[] = [$line, $lineData];
+                    if ($line->recolte_id) {
+                        $harvestId = (int) $line->recolte_id;
+                        $reservedByHarvest[$harvestId] = ($reservedByHarvest[$harvestId] ?? 0) + (float) $lineData['quantite_kg'];
+                    }
+                }
+                ksort($reservedByHarvest);
+                foreach ($reservedByHarvest as $harvestId => $requestedKg) {
+                    $harvest = Recolte::whereKey($harvestId)
+                        ->whereHas('lotPoisson.campagne.bassin', function ($query) use ($lockedOrder) {
+                            $query->where('exploitation_id', $lockedOrder->exploitation_id);
+                        })->lockForUpdate()->firstOrFail();
+                    $reservedElsewhere = LigneCommande::where('recolte_id', $harvestId)
+                        ->where('commande_id', '<>', $lockedOrder->id)
+                        ->whereHas('commande', function ($query) { $query->where('statut', '<>', 'annulee'); })
+                        ->sum('quantite_kg');
+                    $availableKg = max(0, (float) $harvest->poids_total_kg - (float) $reservedElsewhere);
+                    if ($requestedKg > $availableKg + 0.0005) {
+                        throw ValidationException::withMessages(['lignes' => 'La quantité modifiée dépasse le poids de récolte encore disponible ('.number_format($availableKg, 3, ',', ' ').' kg).']);
+                    }
+                }
+                foreach ($submittedLines as $submitted) {
+                    list($line, $lineData) = $submitted;
                     $line->description = $lineData['description'];
                     $line->quantite_kg = $lineData['quantite_kg'];
                     $line->prix_unitaire_mga = $lineData['prix_unitaire_mga'];
@@ -183,11 +208,12 @@ class CommercialController extends Controller
                 }
                 $invoice->total_mga = round($newTotal, 2);
                 $invoice->save();
-                foreach ($lockedOrder->lignes()->whereNotNull('recolte_id')->with('recolte.lotPoisson.campagne')->get() as $harvestLine) {
-                    $campaignId = optional(optional(optional($harvestLine->recolte)->lotPoisson)->campagne)->id;
-                    OperationFinanciere::where('reference', 'RECOLTE-'.$harvestLine->recolte_id)
+                $harvestLines = $lockedOrder->lignes()->whereNotNull('recolte_id')->with('recolte.lotPoisson.campagne')->get();
+                foreach ($harvestLines->groupBy('recolte_id') as $harvestId => $linesForHarvest) {
+                    $campaignId = optional(optional(optional($linesForHarvest->first()->recolte)->lotPoisson)->campagne)->id;
+                    OperationFinanciere::where('reference', 'RECOLTE-'.$harvestId)
                         ->where('facture_id', $invoice->id)->where('type_operation', 'valorisation_facturee')
-                        ->update(['montant' => $harvestLine->total_mga, 'campagne_id' => $campaignId]);
+                        ->update(['montant' => $linesForHarvest->sum('total_mga'), 'campagne_id' => $campaignId]);
                 }
             }
 
