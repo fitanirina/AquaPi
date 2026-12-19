@@ -11,7 +11,7 @@
 @auth
 @php($platformAdmin = auth()->user()->role === 'admin' && auth()->user()->exploitation_id === null)
 <div class="app-shell">
-    <a class="skip-to-content" href="#main-content">Aller au contenu principal</a>
+    <a class="skip-to-content" href="#page-content">Aller au contenu principal</a>
     <aside class="sidebar">
         <a class="brand" href="{{ $platformAdmin ? route('platform.dashboard') : route('dashboard') }}"><span class="brand-mark">A</span><span>Aqua<span class="brand-light">Pi</span><small>GESTION PISCICOLE</small></span></a>
         @if ($platformAdmin)
@@ -33,7 +33,7 @@
         @endif
         <div class="sidebar-bottom"><div class="sidebar-help"><span class="help-dot"></span><div><strong>{{ $platformAdmin ? 'Plateforme AquaPi' : (optional(auth()->user()->exploitation)->nom ?: 'Compte sans exploitation') }}</strong><small>{{ $platformAdmin ? 'Administration générale' : 'Données isolées · MGA' }}</small></div></div></div>
     </aside>
-    <main class="main-area" id="main-content" tabindex="-1">
+    <main class="main-area">
         <header class="topbar">
             <div class="breadcrumb"><span>AquaPi</span><b>/</b><strong>@yield('title', 'Tableau de bord')</strong></div>
             <div class="topbar-actions">
@@ -43,7 +43,7 @@
                 <form method="POST" action="{{ route('logout') }}">@csrf<button class="topbar-logout" type="submit"><span aria-hidden="true">↪</span><span>Quitter</span></button></form>
             </div>
         </header>
-        <section class="page-content">
+        <section class="page-content" id="page-content" tabindex="-1">
             @if (session('status')) <div class="flash-success" role="status">{{ session('status') }}</div> @endif
             @yield('content')
         </section>
@@ -56,6 +56,33 @@
 <script>
 (function () {
     var search = document.getElementById('global-q');
+    var validationErrors = @json($errors->messages());
+    var validationFields = Object.keys(validationErrors).reduce(function (fields, name) {
+        var candidates = Array.prototype.slice.call(document.querySelectorAll('input[name], select[name], textarea[name]'));
+        var fieldNames = [name, name.replace(/\.(\d+)/g, '[$1]').replace(/\.([^.]+)/g, '[$1]')];
+        var field = candidates.find(function (candidate) { return fieldNames.indexOf(candidate.name) !== -1; });
+        if (!field) return fields;
+        field.setAttribute('aria-invalid', 'true');
+        var errorId = 'validation-error-' + fields.length;
+        var describedBy = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+        describedBy.push(errorId);
+        field.setAttribute('aria-describedby', describedBy.join(' '));
+        var message = document.createElement('span');
+        message.className = 'field-error';
+        message.id = errorId;
+        message.textContent = validationErrors[name][0];
+        var wrapper = field.closest('.form-field') || field.parentElement;
+        wrapper.appendChild(message);
+        fields.push(field);
+        return fields;
+    }, []);
+    if (validationFields.length) {
+        window.requestAnimationFrame(function () {
+            validationFields[0].focus({preventScroll: true});
+            validationFields[0].scrollIntoView({block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+        });
+    }
+    document.querySelectorAll('.nav-link.active').forEach(function (link) { link.setAttribute('aria-current', 'page'); });
     document.addEventListener('keydown', function (event) {
         var target = event.target;
         var typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));

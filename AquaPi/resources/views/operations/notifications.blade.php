@@ -24,7 +24,7 @@
                 <option value="non_lues" {{ request('etat') === 'non_lues' ? 'selected' : '' }}>Non lues</option>
                 <option value="lues" {{ request('etat') === 'lues' ? 'selected' : '' }}>Lues</option>
             </select>
-            <button class="button button-dark" type="submit">Appliquer</button>
+            <button class="button button-dark" type="submit">Filtrer la liste</button>
             @if (request('etat'))
                 <a class="clear-filter" href="{{ route('notifications.index') }}">Réinitialiser</a>
             @endif
@@ -80,7 +80,7 @@
                         @if ($isUnread)
                             <form method="POST" action="{{ route('notifications.read', $notification->id) }}">
                                 @csrf
-                                <button class="button button-secondary" type="submit">Marquer lu</button>
+                                <button class="button button-secondary" type="submit">Marquer comme lue</button>
                             </form>
                         @endif
                     </div>
