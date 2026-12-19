@@ -15,7 +15,14 @@
             <div class="map-zoom-controls" aria-label="Zoom de la carte"><button id="map-zoom-out" type="button" aria-label="Dézoomer">−</button><span id="map-zoom-label">100 %</span><button id="map-zoom-in" type="button" aria-label="Zoomer">+</button><button id="map-fit" type="button" aria-label="Réinitialiser le cadrage">Cadrer</button></div>
         </div>
         <div class="map-canvas-wrap" id="map-canvas-wrap"><svg id="aquamap-svg" viewBox="0 0 1200 {{ $canvasHeight }}" role="img" aria-label="Plan interactif des bassins de l’exploitation" tabindex="0">
-            <defs><pattern id="map-grid" width="180" height="150" patternUnits="userSpaceOnUse"><path d="M-28 42 C4 5 44 12 58 38 S94 70 117 43 S164 12 199 28 M-30 57 C9 20 42 27 53 51 S91 85 119 58 S166 28 201 44 M-24 119 C7 88 40 88 59 109 S95 143 126 117 S167 88 201 104 M-24 134 C9 103 43 104 62 124 S98 158 129 132 S170 103 203 119" fill="none" stroke="#a9c9b8" stroke-width="1.15" opacity=".52"/></pattern></defs>
+            <defs>
+                <pattern id="map-grid" width="180" height="150" patternUnits="userSpaceOnUse"><path d="M-28 42 C4 5 44 12 58 38 S94 70 117 43 S164 12 199 28 M-30 57 C9 20 42 27 53 51 S91 85 119 58 S166 28 201 44 M-24 119 C7 88 40 88 59 109 S95 143 126 117 S167 88 201 104 M-24 134 C9 103 43 104 62 124 S98 158 129 132 S170 103 203 119" fill="none" stroke="#a9c9b8" stroke-width="1.15" opacity=".52"/></pattern>
+                <linearGradient id="pool-water-normal" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#b8e9dc"/><stop offset=".52" stop-color="#6fbdaa"/><stop offset="1" stop-color="#328b7a"/></linearGradient>
+                <linearGradient id="pool-water-watch" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#c8e7d8"/><stop offset=".52" stop-color="#80baa0"/><stop offset="1" stop-color="#4b8a73"/></linearGradient>
+                <linearGradient id="pool-water-critical" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#f1d9bd"/><stop offset=".52" stop-color="#d89c79"/><stop offset="1" stop-color="#ae6253"/></linearGradient>
+                <linearGradient id="pool-water-unknown" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#e1e8df"/><stop offset=".52" stop-color="#b8c9bd"/><stop offset="1" stop-color="#84988e"/></linearGradient>
+                <linearGradient id="pool-water-inactive" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#e8e9e1"/><stop offset=".52" stop-color="#c6ccc3"/><stop offset="1" stop-color="#9aa49a"/></linearGradient>
+            </defs>
             <rect class="map-ground" x="0" y="0" width="1200" height="{{ $canvasHeight }}" fill="url(#map-grid)"/>
             <g id="pond-layer"></g>
         </svg><div id="map-empty" class="map-empty" {{ count($ponds) ? 'hidden' : '' }}><span>◈</span><strong>Votre plan commence ici</strong><p>Ajoutez un bassin pour le positionner sur AquaMap.</p>@if($canManage)<a class="button button-primary" href="{{ route('operations.bassins.create') }}">Créer un bassin</a>@endif</div></div>
@@ -79,8 +86,53 @@
         return 'translate('+pond.x+' '+pond.y+') rotate('+pond.rotation+' '+cx+' '+cy+')';
     }
     function markerShape(pond) {
-        if (pond.shape === 'circle') return svgEl('ellipse', {cx:pond.width/2, cy:pond.height/2, rx:pond.width/2, ry:pond.height/2, class:'pond-shape'});
-        return svgEl('rect', {x:0, y:0, width:pond.width, height:pond.height, rx:7, class:'pond-shape'});
+        var isCircle = pond.shape === 'circle';
+        var inset = Math.max(5, Math.min(9, Math.round(Math.min(pond.width, pond.height) * 0.07)));
+        var radius = Math.max(9, Math.min(20, Math.round(pond.height * 0.16)));
+        var clipId = 'pool-water-clip-' + pond.id;
+        var visual = svgEl('g', {class:'pond-visual'});
+        function silhouette(className, padding, offsetY) {
+            if (isCircle) {
+                return svgEl('ellipse', {
+                    cx:pond.width / 2,
+                    cy:pond.height / 2 + (offsetY || 0),
+                    rx:Math.max(1, pond.width / 2 - padding),
+                    ry:Math.max(1, pond.height / 2 - padding),
+                    class:className
+                });
+            }
+            return svgEl('rect', {
+                x:padding, y:padding + (offsetY || 0),
+                width:Math.max(1, pond.width - padding * 2),
+                height:Math.max(1, pond.height - padding * 2),
+                rx:Math.max(4, radius - padding / 2), class:className
+            });
+        }
+        visual.appendChild(silhouette('pond-shadow', 3, 5));
+        visual.appendChild(silhouette('pond-shape', 2, 0));
+        visual.appendChild(silhouette('pond-water pond-water-'+pond.state, inset, 0));
+
+        var defs = svgEl('defs');
+        var clip = svgEl('clipPath', {id:clipId, clipPathUnits:'userSpaceOnUse'});
+        clip.appendChild(silhouette('', inset, 0));
+        defs.appendChild(clip);
+        visual.appendChild(defs);
+
+        var surface = svgEl('g', {'clip-path':'url(#'+clipId+')', class:'pond-surface-details'});
+        var left = inset + 3, right = pond.width - inset - 3;
+        var span = Math.max(1, right - left);
+        [0.34, 0.53, 0.71].forEach(function (level, index) {
+            var y = pond.height * level;
+            var bend = index % 2 ? -1 : 1;
+            var wave = 'M '+left+' '+y+' C '+(left+span*.22)+' '+(y-7*bend)+' '+(left+span*.3)+' '+(y+7*bend)+' '+(left+span*.52)+' '+y+' S '+(left+span*.8)+' '+(y-6*bend)+' '+right+' '+y;
+            surface.appendChild(svgEl('path', {d:wave, class:'pond-ripple ripple-'+(index+1)}));
+        });
+        surface.appendChild(svgEl('ellipse', {cx:pond.width*.27, cy:pond.height*.25, rx:pond.width*.11, ry:Math.max(2,pond.height*.035), class:'pond-glint'}));
+        surface.appendChild(svgEl('ellipse', {cx:pond.width*.68, cy:pond.height*.76, rx:Math.max(2,pond.width*.025), ry:Math.max(2,pond.height*.035), class:'pond-fish'}));
+        surface.appendChild(svgEl('path', {d:'M '+(pond.width*.65)+' '+(pond.height*.76)+' l -'+(pond.width*.035)+' -'+(pond.height*.045)+' v '+(pond.height*.09)+' z', class:'pond-fish-tail'}));
+        visual.appendChild(surface);
+        visual.appendChild(silhouette('pond-inner-rim', inset-1, 0));
+        return visual;
     }
     function renderMarkers() {
         while (layer.firstChild) layer.removeChild(layer.firstChild);
